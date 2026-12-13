@@ -13,8 +13,21 @@ KCMUtils.SimpleKCM {
     property string cfg_iconClickAction: "toggle"
     property string cfg_textClickAction: "popup"
     property alias cfg_showPanelProgressBar: showPanelProgressCheck.checked
+    property alias cfg_hidePanelTimeWhenPinned: hidePanelTimePinnedCheck.checked
+    property alias cfg_hidePanelBarWhenPinned: hidePanelBarPinnedCheck.checked
     property alias cfg_showClockAnimation: showClockAnimCheck.checked
     property string cfg_popupSizePreset: "normal"
+
+    property alias cfg_windowProgressBarWidthPercent: winBarLengthSpin.value
+    property alias cfg_windowProgressBarThickness: winBarThicknessSpin.value
+
+    property alias cfg_keepTimeOnShrink: keepTimeCheck.checked
+    property alias cfg_keepProgressBarOnShrink: keepBarCheck.checked
+    property alias cfg_keepButtonsOnShrink: keepButtonsCheck.checked
+    property alias cfg_keepToolbarOnShrink: keepToolbarCheck.checked
+    property alias cfg_keepBadgeOnShrink: keepBadgeCheck.checked
+    property alias cfg_keepRingOnShrink: keepRingCheck.checked
+
     property alias cfg_sendNotifications: sendNotificationsCheck.checked
     property alias cfg_playSoundOnFinish: playSoundCheck.checked
     property alias cfg_soundPath: soundPathField.text
@@ -68,6 +81,16 @@ KCMUtils.SimpleKCM {
         }
 
         QQC2.CheckBox {
+            id: hidePanelTimePinnedCheck
+            Kirigami.FormData.label: cfgGeneral.t("cfgHidePanelTimePinned")
+        }
+
+        QQC2.CheckBox {
+            id: hidePanelBarPinnedCheck
+            Kirigami.FormData.label: cfgGeneral.t("cfgHidePanelBarPinned")
+        }
+
+        QQC2.CheckBox {
             id: showClockAnimCheck
             Kirigami.FormData.label: cfgGeneral.t("cfgShowClockAnim")
         }
@@ -83,6 +106,61 @@ KCMUtils.SimpleKCM {
             valueRole: "value"
             currentIndex: cfgGeneral.cfg_popupSizePreset === "compact" ? 0 : (cfgGeneral.cfg_popupSizePreset === "large" ? 2 : 1)
             onActivated: cfgGeneral.cfg_popupSizePreset = currentValue
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgGeneral.t("cfgSectionWindowBar")
+        }
+
+        QQC2.SpinBox {
+            id: winBarLengthSpin
+            from: 20
+            to: 100
+            stepSize: 5
+            Kirigami.FormData.label: cfgGeneral.t("cfgWinBarLength")
+        }
+
+        QQC2.SpinBox {
+            id: winBarThicknessSpin
+            from: 2
+            to: 36
+            Kirigami.FormData.label: cfgGeneral.t("cfgWinBarThickness")
+        }
+
+        ColumnLayout {
+            Kirigami.FormData.label: cfgGeneral.t("cfgKeepOnShrinkHeader")
+            spacing: 4
+
+            QQC2.CheckBox {
+                id: keepTimeCheck
+                text: cfgGeneral.t("cfgKeepTime")
+            }
+
+            QQC2.CheckBox {
+                id: keepBarCheck
+                text: cfgGeneral.t("cfgKeepBar")
+            }
+
+            QQC2.CheckBox {
+                id: keepButtonsCheck
+                text: cfgGeneral.t("cfgKeepButtons")
+            }
+
+            QQC2.CheckBox {
+                id: keepToolbarCheck
+                text: cfgGeneral.t("cfgKeepToolbar")
+            }
+
+            QQC2.CheckBox {
+                id: keepBadgeCheck
+                text: cfgGeneral.t("cfgKeepBadge")
+            }
+
+            QQC2.CheckBox {
+                id: keepRingCheck
+                text: cfgGeneral.t("cfgKeepRing")
+            }
         }
 
         Kirigami.Separator {

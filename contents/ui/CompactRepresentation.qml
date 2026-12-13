@@ -16,6 +16,10 @@ Item {
     required property var appletRoot
 
     readonly property bool verticalPanel: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+    readonly property bool pinnedWindowOpen: appletRoot.pinned && appletRoot.expanded
+    readonly property bool hideDigitsNow: verticalPanel || (pinnedWindowOpen && Plasmoid.configuration.hidePanelTimeWhenPinned)
+    readonly property bool showBarNow: Plasmoid.configuration.showPanelProgressBar
+        && !(pinnedWindowOpen && Plasmoid.configuration.hidePanelBarWhenPinned)
     readonly property color iconColor: appletRoot.isNewRecord
         ? Kirigami.Theme.positiveTextColor
         : (appletRoot.inBreakPhase ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.textColor)
@@ -132,16 +136,20 @@ Item {
             }
         }
 
-        // Time digits + org.kde.plasma.timer style progress bar
+        // Time digits + org.kde.plasma.timer style progress bar (auto-hides digits and/or bar while pinned open if configured)
         Item {
             id: digitsContainer
-            visible: !compactRoot.verticalPanel
-            Layout.preferredWidth: Math.max(timeLabel.implicitWidth, 38)
-            Layout.preferredHeight: Math.max(timeLabel.implicitHeight + (progressTrack.visible ? 6 : 0), compactRoot.height - 2)
+            visible: !compactRoot.hideDigitsNow || (compactRoot.showBarNow && !compactRoot.verticalPanel)
+            Layout.preferredWidth: compactRoot.hideDigitsNow ? 40 : Math.max(timeLabel.implicitWidth, 38)
+            Layout.preferredHeight: Math.max(
+                (compactRoot.hideDigitsNow ? 0 : timeLabel.implicitHeight) + (progressTrack.visible ? 6 : 0),
+                compactRoot.height - 2
+            )
             Layout.alignment: Qt.AlignVCenter
 
             PlasmaComponents.Label {
                 id: timeLabel
+                visible: !compactRoot.hideDigitsNow
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: progressTrack.visible ? -3 : 0
@@ -154,15 +162,15 @@ Item {
                 opacity: (compactRoot.appletRoot.paused) ? 0.65 : 1.0
             }
 
-            // Sleek bottom progress bar (matches org.kde.plasma.timer progression bar,
-            // and in Stopwatch shows distance to breaking the record or reaching goal)
+            // Sleek bottom progress bar (centers vertically if time digits are hidden while pinned)
             Rectangle {
                 id: progressTrack
-                visible: Plasmoid.configuration.showPanelProgressBar
+                visible: compactRoot.showBarNow
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 2
+                anchors.bottom: compactRoot.hideDigitsNow ? undefined : parent.bottom
+                anchors.bottomMargin: compactRoot.hideDigitsNow ? 0 : 2
+                anchors.verticalCenter: compactRoot.hideDigitsNow ? parent.verticalCenter : undefined
                 height: 3
                 radius: 1.5
                 color: Qt.alpha(Kirigami.Theme.textColor, 0.20)

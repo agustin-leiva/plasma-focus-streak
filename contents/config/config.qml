@@ -16,4 +16,9 @@ ConfigModel {
         icon: "office-chart-line"
         source: "config/ConfigStreaks.qml"
     }
+    ConfigCategory {
+        name: "Backup"
+        icon: "document-save"
+        source: "config/ConfigBackup.qml"
+    }
 }

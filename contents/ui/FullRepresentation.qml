@@ -16,8 +16,8 @@ PlasmaExtras.Representation {
     required property var appletRoot
 
     readonly property bool isHub: appletRoot.showHubView
-    // Hide top toolbar when Minimal view shrinks so buttons disappear gracefully leaving only the number
-    readonly property bool hideToolbar: !isHub && (width < 210 || height < 180)
+    // Hide top toolbar when Minimal view shrinks unless user opted to keep it
+    readonly property bool hideToolbar: !isHub && (width < 210 || height < 180) && !Plasmoid.configuration.keepToolbarOnShrink
     readonly property bool numberOnlyStage: !isHub && (width < 175 || height < 135)
     clip: true
 
@@ -57,9 +57,9 @@ PlasmaExtras.Representation {
     readonly property int targetHubW: Plasmoid.configuration.hubWidth > 0 ? Plasmoid.configuration.hubWidth : hubPresetW
     readonly property int targetHubH: Plasmoid.configuration.hubHeight > 0 ? Plasmoid.configuration.hubHeight : hubPresetH
 
-    // Allow Minimal view to shrink all the way down to ~72x44 (just the number), while keeping Hub readable
-    Layout.minimumWidth: isHub ? (Kirigami.Units.gridUnit * 17) : (Kirigami.Units.gridUnit * 4)
-    Layout.minimumHeight: isHub ? (Kirigami.Units.gridUnit * 15) : Math.round(Kirigami.Units.gridUnit * 2.5)
+    // Allow Minimal view to shrink down to a sleek bar-only or number-only strip (~60x26), while keeping Hub readable
+    Layout.minimumWidth: isHub ? (Kirigami.Units.gridUnit * 17) : Math.round(Kirigami.Units.gridUnit * 3.5)
+    Layout.minimumHeight: isHub ? (Kirigami.Units.gridUnit * 15) : Math.round(Kirigami.Units.gridUnit * 1.5)
     Layout.preferredWidth: isHub ? targetHubW : targetMinimalW
     Layout.preferredHeight: isHub ? targetHubH : targetMinimalH
 
@@ -142,7 +142,7 @@ PlasmaExtras.Representation {
             if (fullRoot.switchingView || !fullRoot.readyForResizeSave) return;
             var w = Math.round(fullRoot.width);
             var h = Math.round(fullRoot.height);
-            if (w < 50 || h < 35) return;
+            if (w < 45 || h < 20) return;
             if (fullRoot.isHub) {
                 if (w >= fullRoot.Layout.minimumWidth && h >= fullRoot.Layout.minimumHeight) {
                     Plasmoid.configuration.hubWidth = w;
