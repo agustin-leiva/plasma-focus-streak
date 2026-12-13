@@ -186,6 +186,10 @@ PlasmaExtras.Representation {
         onPressed: function(mouse) {
             if (mouse.button === Qt.RightButton) {
                 mouse.accepted = true;
+                if (popupContextMenu.opened || popupContextMenu.visible || (Date.now() - popupContextMenu.lastClosedAtMs) < 180) {
+                    popupContextMenu.close();
+                    return;
+                }
                 popupContextMenu.x = mouse.x;
                 popupContextMenu.y = mouse.y;
                 popupContextMenu.open();
@@ -260,12 +264,18 @@ PlasmaExtras.Representation {
         closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
         padding: 6
 
+        property double lastClosedAtMs: 0
+
         readonly property int maxMenuHeight: Math.max(220, Math.min(380, (Screen.desktopAvailableHeight || Screen.height || 768) - 140))
         width: Math.max(210, Math.min(320, menuColumn.implicitWidth + leftPadding + rightPadding + 16))
         height: Math.min(menuColumn.implicitHeight + topPadding + bottomPadding, maxMenuHeight)
 
         onAboutToShow: {
             menuFlick.contentY = 0;
+        }
+
+        onClosed: {
+            lastClosedAtMs = Date.now();
         }
 
         background: Rectangle {
@@ -282,6 +292,20 @@ PlasmaExtras.Representation {
             contentHeight: menuColumn.implicitHeight
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
+
+            // Second right-click directly over the open menu closes it cleanly
+            MouseArea {
+                anchors.fill: parent
+                z: 99
+                acceptedButtons: Qt.RightButton
+                hoverEnabled: false
+                onPressed: function(mouse) {
+                    if (mouse.button === Qt.RightButton) {
+                        mouse.accepted = true;
+                        popupContextMenu.close();
+                    }
+                }
+            }
 
             QQC2.ScrollBar.vertical: QQC2.ScrollBar {
                 id: menuScrollBar
