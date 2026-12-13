@@ -186,168 +186,229 @@ PlasmaExtras.Representation {
         onPressed: function(mouse) {
             if (mouse.button === Qt.RightButton) {
                 mouse.accepted = true;
-                popupContextMenu.popup(mouse.x, mouse.y);
+                popupContextMenu.x = mouse.x;
+                popupContextMenu.y = mouse.y;
+                popupContextMenu.open();
             }
         }
     }
 
-    QQC2.Menu {
+    component PopupMenuRow: QQC2.ItemDelegate {
+        id: rowItem
+        property string iconName: ""
+        property bool checkableRow: false
+        property bool checkedRow: false
+        signal activated()
+
+        Layout.fillWidth: true
+        visible: true
+        implicitHeight: visible ? 30 : 0
+        height: visible ? 30 : 0
+        leftPadding: 8
+        rightPadding: 14
+        topPadding: 4
+        bottomPadding: 4
+
+        contentItem: RowLayout {
+            spacing: 8
+
+            Kirigami.Icon {
+                Layout.preferredWidth: 16
+                Layout.preferredHeight: 16
+                source: rowItem.checkableRow
+                    ? (rowItem.checkedRow ? "emblem-ok-symbolic" : (rowItem.iconName || ""))
+                    : rowItem.iconName
+                opacity: (rowItem.checkableRow && !rowItem.checkedRow && !rowItem.iconName) ? 0 : 1
+            }
+
+            PlasmaComponents.Label {
+                Layout.fillWidth: true
+                text: rowItem.text
+                elide: Text.ElideRight
+                font: Kirigami.Theme.defaultFont
+                color: Kirigami.Theme.textColor
+            }
+        }
+
+        background: Rectangle {
+            radius: 4
+            color: rowItem.hovered
+                ? Qt.alpha(Kirigami.Theme.highlightColor, 0.25)
+                : "transparent"
+        }
+
+        onClicked: {
+            popupContextMenu.close();
+            rowItem.activated();
+        }
+    }
+
+    component PopupMenuDivider: Rectangle {
+        Layout.fillWidth: true
+        Layout.topMargin: 3
+        Layout.bottomMargin: 3
+        height: 1
+        color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
+    }
+
+    // Independent Wayland popup window with deterministic height cap + mouse-wheel / touchpad / scrollbar scrolling
+    QQC2.Popup {
         id: popupContextMenu
+        popupType: QQC2.Popup.Window
+        modal: false
+        focus: true
+        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
+        padding: 6
 
-        // 1. Session controls (always accessible even when hidden in tiny Minimal mode)
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.running
-                ? (fullRoot.appletRoot.canPauseCurrent ? fullRoot.appletRoot.t("pause") : fullRoot.appletRoot.t("stopAndSave"))
-                : (fullRoot.appletRoot.paused ? fullRoot.appletRoot.t("resume") : fullRoot.appletRoot.t("start"))
-            icon.name: fullRoot.appletRoot.running
-                ? (fullRoot.appletRoot.canPauseCurrent ? "media-playback-pause" : "media-playback-stop")
-                : "media-playback-start"
-            onTriggered: fullRoot.appletRoot.togglePlayPauseOrStop()
-        }
+        readonly property int maxMenuHeight: Math.max(220, Math.min(380, (Screen.desktopAvailableHeight || Screen.height || 768) - 140))
+        width: Math.max(210, Math.min(320, menuColumn.implicitWidth + leftPadding + rightPadding + 16))
+        height: Math.min(menuColumn.implicitHeight + topPadding + bottomPadding, maxMenuHeight)
 
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.inBreakPhase ? fullRoot.appletRoot.t("skipBreak") : fullRoot.appletRoot.t("stopAndSave")
-            icon.name: fullRoot.appletRoot.inBreakPhase ? "media-skip-forward" : "document-save"
-            visible: (fullRoot.appletRoot.running || fullRoot.appletRoot.paused)
-                     && (fullRoot.appletRoot.canPauseCurrent || fullRoot.appletRoot.inBreakPhase)
-            height: visible ? implicitHeight : 0
-            onTriggered: fullRoot.appletRoot.inBreakPhase
-                ? fullRoot.appletRoot.dismissBreak()
-                : fullRoot.appletRoot.stopAndSaveSession()
+        onAboutToShow: {
+            menuFlick.contentY = 0;
         }
 
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.t("reset")
-            icon.name: "edit-reset"
-            visible: fullRoot.appletRoot.running || fullRoot.appletRoot.paused || fullRoot.appletRoot.currentElapsedSec > 0
-            height: visible ? implicitHeight : 0
-            onTriggered: fullRoot.appletRoot.resetSessionWithoutSaving()
+        background: Rectangle {
+            radius: Kirigami.Units.cornerRadius
+            color: Kirigami.Theme.backgroundColor
+            border.width: 1
+            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.22)
         }
 
-        QQC2.MenuSeparator {}
+        contentItem: Flickable {
+            id: menuFlick
+            clip: true
+            contentWidth: width
+            contentHeight: menuColumn.implicitHeight
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
 
-        // 2. Window & view controls (only inside the popup/window menu, NOT on the panel bar menu)
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.t("homeTooltip")
-            icon.name: fullRoot.appletRoot.showHubView ? "chronometer" : "go-home"
-            onTriggered: fullRoot.appletRoot.showHubView = !fullRoot.appletRoot.showHubView
-        }
+            QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                id: menuScrollBar
+                policy: menuFlick.contentHeight > menuFlick.height
+                    ? QQC2.ScrollBar.AlwaysOn
+                    : QQC2.ScrollBar.AsNeeded
+            }
 
-        QQC2.MenuItem {
-            text: Plasmoid.configuration.showClockAnimation
-                ? fullRoot.appletRoot.t("hideRingTooltip")
-                : fullRoot.appletRoot.t("showRingTooltip")
-            icon.name: Plasmoid.configuration.showClockAnimation ? "view-hidden" : "view-visible"
-            checkable: true
-            checked: Plasmoid.configuration.showClockAnimation
-            onTriggered: Plasmoid.configuration.showClockAnimation = !Plasmoid.configuration.showClockAnimation
-        }
+            WheelHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                onWheel: function(event) {
+                    var maxScroll = Math.max(0, menuFlick.contentHeight - menuFlick.height);
+                    if (maxScroll <= 0) return;
+                    var dy = event.pixelDelta.y !== 0
+                        ? event.pixelDelta.y
+                        : (event.angleDelta.y / 120.0) * 42;
+                    menuFlick.contentY = Math.max(0, Math.min(maxScroll, menuFlick.contentY - dy));
+                    event.accepted = true;
+                }
+            }
 
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.t("sizeTooltip", fullRoot.currentPresetName())
-            icon.name: "transform-scale"
-            onTriggered: fullRoot.cycleSizePreset()
-        }
+            ColumnLayout {
+                id: menuColumn
+                width: menuFlick.width - (menuFlick.contentHeight > menuFlick.height ? 10 : 0)
+                spacing: 2
 
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.t("pinTooltip")
-            icon.name: "window-pin"
-            checkable: true
-            checked: fullRoot.appletRoot.pinned
-            onTriggered: fullRoot.appletRoot.pinned = !fullRoot.appletRoot.pinned
-        }
+                // 1. Session controls (always accessible even when hidden in tiny Minimal mode)
+                PopupMenuRow {
+                    text: fullRoot.appletRoot.running
+                        ? (fullRoot.appletRoot.canPauseCurrent ? fullRoot.appletRoot.t("pause") : fullRoot.appletRoot.t("stopAndSave"))
+                        : (fullRoot.appletRoot.paused ? fullRoot.appletRoot.t("resume") : fullRoot.appletRoot.t("start"))
+                    iconName: fullRoot.appletRoot.running
+                        ? (fullRoot.appletRoot.canPauseCurrent ? "media-playback-pause" : "media-playback-stop")
+                        : "media-playback-start"
+                    onActivated: fullRoot.appletRoot.togglePlayPauseOrStop()
+                }
 
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.t("settingsTooltip")
-            icon.name: "configure"
-            onTriggered: Plasmoid.internalAction("configure").trigger()
-        }
+                PopupMenuRow {
+                    text: fullRoot.appletRoot.inBreakPhase ? fullRoot.appletRoot.t("skipBreak") : fullRoot.appletRoot.t("stopAndSave")
+                    iconName: fullRoot.appletRoot.inBreakPhase ? "media-skip-forward" : "document-save"
+                    visible: (fullRoot.appletRoot.running || fullRoot.appletRoot.paused)
+                             && (fullRoot.appletRoot.canPauseCurrent || fullRoot.appletRoot.inBreakPhase)
+                    onActivated: fullRoot.appletRoot.inBreakPhase
+                        ? fullRoot.appletRoot.dismissBreak()
+                        : fullRoot.appletRoot.stopAndSaveSession()
+                }
 
-        QQC2.MenuSeparator {}
+                PopupMenuRow {
+                    text: fullRoot.appletRoot.t("reset")
+                    iconName: "edit-reset"
+                    visible: fullRoot.appletRoot.running || fullRoot.appletRoot.paused || fullRoot.appletRoot.currentElapsedSec > 0
+                    onActivated: fullRoot.appletRoot.resetSessionWithoutSaving()
+                }
 
-        // 3. Same quick-start mode & preset items shown when right-clicking the panel bar element
-        QQC2.MenuItem {
-            text: "⚡  " + fullRoot.appletRoot.t("ctxStartStopwatch")
-            icon.name: "chronometer"
-            onTriggered: fullRoot.appletRoot.startStopwatch()
-        }
+                PopupMenuDivider {}
 
-        QQC2.MenuSeparator {}
+                // 2. Window & view controls (only inside the popup/window menu, NOT on the panel bar menu)
+                PopupMenuRow {
+                    text: fullRoot.appletRoot.t("homeTooltip")
+                    iconName: fullRoot.appletRoot.showHubView ? "chronometer" : "go-home"
+                    onActivated: fullRoot.appletRoot.showHubView = !fullRoot.appletRoot.showHubView
+                }
 
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.timerPresetText(0)
-            visible: fullRoot.appletRoot.timerPresets.length > 0
-            height: visible ? implicitHeight : 0
-            onTriggered: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[0])
-        }
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.timerPresetText(1)
-            visible: fullRoot.appletRoot.timerPresets.length > 1
-            height: visible ? implicitHeight : 0
-            onTriggered: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[1])
-        }
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.timerPresetText(2)
-            visible: fullRoot.appletRoot.timerPresets.length > 2
-            height: visible ? implicitHeight : 0
-            onTriggered: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[2])
-        }
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.timerPresetText(3)
-            visible: fullRoot.appletRoot.timerPresets.length > 3
-            height: visible ? implicitHeight : 0
-            onTriggered: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[3])
-        }
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.timerPresetText(4)
-            visible: fullRoot.appletRoot.timerPresets.length > 4
-            height: visible ? implicitHeight : 0
-            onTriggered: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[4])
-        }
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.timerPresetText(5)
-            visible: fullRoot.appletRoot.timerPresets.length > 5
-            height: visible ? implicitHeight : 0
-            onTriggered: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[5])
-        }
+                PopupMenuRow {
+                    text: Plasmoid.configuration.showClockAnimation
+                        ? fullRoot.appletRoot.t("hideRingTooltip")
+                        : fullRoot.appletRoot.t("showRingTooltip")
+                    iconName: Plasmoid.configuration.showClockAnimation ? "view-hidden" : "view-visible"
+                    checkableRow: true
+                    checkedRow: Plasmoid.configuration.showClockAnimation
+                    onActivated: Plasmoid.configuration.showClockAnimation = !Plasmoid.configuration.showClockAnimation
+                }
 
-        QQC2.MenuSeparator {}
+                PopupMenuRow {
+                    text: fullRoot.appletRoot.t("sizeTooltip", fullRoot.currentPresetName())
+                    iconName: "transform-scale"
+                    onActivated: fullRoot.cycleSizePreset()
+                }
 
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.pomodoroPresetText(0)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 0
-            height: visible ? implicitHeight : 0
-            onTriggered: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[0].focus, fullRoot.appletRoot.pomodoroPresets[0].brk)
-        }
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.pomodoroPresetText(1)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 1
-            height: visible ? implicitHeight : 0
-            onTriggered: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[1].focus, fullRoot.appletRoot.pomodoroPresets[1].brk)
-        }
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.pomodoroPresetText(2)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 2
-            height: visible ? implicitHeight : 0
-            onTriggered: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[2].focus, fullRoot.appletRoot.pomodoroPresets[2].brk)
-        }
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.pomodoroPresetText(3)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 3
-            height: visible ? implicitHeight : 0
-            onTriggered: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[3].focus, fullRoot.appletRoot.pomodoroPresets[3].brk)
-        }
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.pomodoroPresetText(4)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 4
-            height: visible ? implicitHeight : 0
-            onTriggered: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[4].focus, fullRoot.appletRoot.pomodoroPresets[4].brk)
-        }
-        QQC2.MenuItem {
-            text: fullRoot.appletRoot.pomodoroPresetText(5)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 5
-            height: visible ? implicitHeight : 0
-            onTriggered: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[5].focus, fullRoot.appletRoot.pomodoroPresets[5].brk)
+                PopupMenuRow {
+                    text: fullRoot.appletRoot.t("pinTooltip")
+                    iconName: "window-pin"
+                    checkableRow: true
+                    checkedRow: fullRoot.appletRoot.pinned
+                    onActivated: fullRoot.appletRoot.pinned = !fullRoot.appletRoot.pinned
+                }
+
+                PopupMenuRow {
+                    text: fullRoot.appletRoot.t("settingsTooltip")
+                    iconName: "configure"
+                    onActivated: Plasmoid.internalAction("configure").trigger()
+                }
+
+                PopupMenuDivider {}
+
+                // 3. Same quick-start mode & preset items shown when right-clicking the panel bar element
+                PopupMenuRow {
+                    text: "⚡  " + fullRoot.appletRoot.t("ctxStartStopwatch")
+                    iconName: "chronometer"
+                    onActivated: fullRoot.appletRoot.startStopwatch()
+                }
+
+                PopupMenuDivider {}
+
+                Repeater {
+                    model: fullRoot.appletRoot.timerPresets
+                    delegate: PopupMenuRow {
+                        required property int index
+                        text: fullRoot.appletRoot.timerPresetText(index)
+                        onActivated: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[index])
+                    }
+                }
+
+                PopupMenuDivider {}
+
+                Repeater {
+                    model: fullRoot.appletRoot.pomodoroPresets
+                    delegate: PopupMenuRow {
+                        required property int index
+                        text: fullRoot.appletRoot.pomodoroPresetText(index)
+                        onActivated: fullRoot.appletRoot.startPomodoroPreset(
+                            fullRoot.appletRoot.pomodoroPresets[index].focus,
+                            fullRoot.appletRoot.pomodoroPresets[index].brk
+                        )
+                    }
+                }
+            }
         }
     }
 
