@@ -1,0 +1,3 @@
+*.plasmoid
+dist/
+.DS_Store

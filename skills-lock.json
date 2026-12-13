@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "kde-plasma-builder": {
+      "commit": "f4159dabe4032428e458907f0b48e0137f82651f",
+      "computedHash": "10172f8c2f05ae3282e58c97bf21149e6bd5d8cbfac3d1b3fad6b0f24e1f7def",
+      "skillPath": "kde-plasma-builder/SKILL.md",
+      "source": "almarales/kde-plasma-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
