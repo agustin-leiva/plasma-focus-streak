@@ -23,10 +23,22 @@
     <entry name="popupSizePreset" type="String">
       <default>normal</default>
     </entry>
-    <entry name="customPopupWidth" type="Int">
+    <entry name="minimalSizePreset" type="String">
+      <default>normal</default>
+    </entry>
+    <entry name="minimalWidth" type="Int">
       <default>0</default>
     </entry>
-    <entry name="customPopupHeight" type="Int">
+    <entry name="minimalHeight" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="hubSizePreset" type="String">
+      <default>normal</default>
+    </entry>
+    <entry name="hubWidth" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="hubHeight" type="Int">
       <default>0</default>
     </entry>
     <entry name="playSoundOnFinish" type="Bool">

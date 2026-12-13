@@ -1,5 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import QtQuick.Window
 import org.kde.plasma.plasmoid
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.plasma.components as PlasmaComponents
@@ -13,28 +15,53 @@ PlasmaExtras.Representation {
 
     required property var appletRoot
 
-    readonly property int presetWidth: {
-        var p = Plasmoid.configuration.popupSizePreset || "normal";
-        if (p === "compact") return Kirigami.Units.gridUnit * 16;
-        if (p === "large") return Kirigami.Units.gridUnit * 25;
+    readonly property bool isHub: appletRoot.showHubView
+    // Hide top toolbar when Minimal view shrinks so buttons disappear gracefully leaving only the number
+    readonly property bool hideToolbar: !isHub && (width < 210 || height < 180)
+    readonly property bool numberOnlyStage: !isHub && (width < 175 || height < 135)
+    clip: true
+
+    property bool readyForResizeSave: false
+    property bool switchingView: false
+
+    readonly property int minimalPresetW: {
+        var p = Plasmoid.configuration.minimalSizePreset || Plasmoid.configuration.popupSizePreset || "normal";
+        if (p === "compact") return Kirigami.Units.gridUnit * 11;
+        if (p === "large") return Kirigami.Units.gridUnit * 22;
+        return Kirigami.Units.gridUnit * 16;
+    }
+
+    readonly property int minimalPresetH: {
+        var p = Plasmoid.configuration.minimalSizePreset || Plasmoid.configuration.popupSizePreset || "normal";
+        if (p === "compact") return Kirigami.Units.gridUnit * 9;
+        if (p === "large") return Kirigami.Units.gridUnit * 19;
+        return Kirigami.Units.gridUnit * 14;
+    }
+
+    readonly property int hubPresetW: {
+        var p = Plasmoid.configuration.hubSizePreset || Plasmoid.configuration.popupSizePreset || "normal";
+        if (p === "compact") return Kirigami.Units.gridUnit * 19;
+        if (p === "large") return Kirigami.Units.gridUnit * 27;
+        return Kirigami.Units.gridUnit * 22;
+    }
+
+    readonly property int hubPresetH: {
+        var p = Plasmoid.configuration.hubSizePreset || Plasmoid.configuration.popupSizePreset || "normal";
+        if (p === "compact") return Kirigami.Units.gridUnit * 17;
+        if (p === "large") return Kirigami.Units.gridUnit * 24;
         return Kirigami.Units.gridUnit * 20;
     }
 
-    readonly property int presetHeight: {
-        var p = Plasmoid.configuration.popupSizePreset || "normal";
-        if (p === "compact") return Kirigami.Units.gridUnit * 13;
-        if (p === "large") return Kirigami.Units.gridUnit * 21;
-        return Kirigami.Units.gridUnit * 17;
-    }
+    readonly property int targetMinimalW: Plasmoid.configuration.minimalWidth > 0 ? Plasmoid.configuration.minimalWidth : minimalPresetW
+    readonly property int targetMinimalH: Plasmoid.configuration.minimalHeight > 0 ? Plasmoid.configuration.minimalHeight : minimalPresetH
+    readonly property int targetHubW: Plasmoid.configuration.hubWidth > 0 ? Plasmoid.configuration.hubWidth : hubPresetW
+    readonly property int targetHubH: Plasmoid.configuration.hubHeight > 0 ? Plasmoid.configuration.hubHeight : hubPresetH
 
-    Layout.minimumWidth: Kirigami.Units.gridUnit * 14
-    Layout.minimumHeight: Kirigami.Units.gridUnit * 12
-    Layout.preferredWidth: Plasmoid.configuration.customPopupWidth > 0
-        ? Plasmoid.configuration.customPopupWidth
-        : presetWidth
-    Layout.preferredHeight: Plasmoid.configuration.customPopupHeight > 0
-        ? Plasmoid.configuration.customPopupHeight
-        : presetHeight
+    // Allow Minimal view to shrink all the way down to ~72x44 (just the number), while keeping Hub readable
+    Layout.minimumWidth: isHub ? (Kirigami.Units.gridUnit * 17) : (Kirigami.Units.gridUnit * 4)
+    Layout.minimumHeight: isHub ? (Kirigami.Units.gridUnit * 15) : Math.round(Kirigami.Units.gridUnit * 2.5)
+    Layout.preferredWidth: isHub ? targetHubW : targetMinimalW
+    Layout.preferredHeight: isHub ? targetHubH : targetMinimalH
 
     readonly property var activeModeStats: Store.computeModeStats(
         appletRoot.historyArr,
@@ -43,26 +70,299 @@ PlasmaExtras.Representation {
         appletRoot.streakRulesCfg
     )
 
+    // True when hosted inside its own popup dialog (clicked from panel bar) or standalone plasmawindowed window
+    function ownsPopupWindow() {
+        var win = Window.window;
+        if (!win) return false;
+        var scrW = Screen.width || 1920;
+        var scrH = Screen.height || 1080;
+        return (win.width < scrW * 0.92 || win.height < scrH * 0.92);
+    }
+
+    function applyTargetWindowSize() {
+        switchingView = true;
+        var tw = isHub ? targetHubW : targetMinimalW;
+        var th = isHub ? targetHubH : targetMinimalH;
+        if (ownsPopupWindow()) {
+            var win = Window.window;
+            var padW = Math.max(0, win.width - fullRoot.width);
+            var padH = Math.max(0, win.height - fullRoot.height);
+            win.minimumWidth = fullRoot.Layout.minimumWidth + padW;
+            win.minimumHeight = fullRoot.Layout.minimumHeight + padH;
+            win.width = tw + padW;
+            win.height = th + padH;
+        }
+        switchGuardTimer.restart();
+    }
+
+    Component.onCompleted: {
+        initTimer.start();
+    }
+
+    onIsHubChanged: {
+        applyTargetWindowSize();
+    }
+
+    onWidthChanged: {
+        if (readyForResizeSave && !switchingView) {
+            saveSizeTimer.restart();
+        }
+    }
+
+    onHeightChanged: {
+        if (readyForResizeSave && !switchingView) {
+            saveSizeTimer.restart();
+        }
+    }
+
+    Timer {
+        id: initTimer
+        interval: 120
+        repeat: false
+        onTriggered: {
+            fullRoot.applyTargetWindowSize();
+            fullRoot.readyForResizeSave = true;
+        }
+    }
+
+    Timer {
+        id: switchGuardTimer
+        interval: 180
+        repeat: false
+        onTriggered: {
+            fullRoot.switchingView = false;
+        }
+    }
+
+    Timer {
+        id: saveSizeTimer
+        interval: 220
+        repeat: false
+        onTriggered: {
+            if (fullRoot.switchingView || !fullRoot.readyForResizeSave) return;
+            var w = Math.round(fullRoot.width);
+            var h = Math.round(fullRoot.height);
+            if (w < 50 || h < 35) return;
+            if (fullRoot.isHub) {
+                if (w >= fullRoot.Layout.minimumWidth && h >= fullRoot.Layout.minimumHeight) {
+                    Plasmoid.configuration.hubWidth = w;
+                    Plasmoid.configuration.hubHeight = h;
+                }
+            } else {
+                Plasmoid.configuration.minimalWidth = w;
+                Plasmoid.configuration.minimalHeight = h;
+            }
+        }
+    }
+
+    function currentPresetName() {
+        return isHub
+            ? (Plasmoid.configuration.hubSizePreset || "normal")
+            : (Plasmoid.configuration.minimalSizePreset || "normal");
+    }
+
     function cycleSizePreset() {
-        Plasmoid.configuration.customPopupWidth = 0;
-        Plasmoid.configuration.customPopupHeight = 0;
-        var cur = Plasmoid.configuration.popupSizePreset || "normal";
-        Plasmoid.configuration.popupSizePreset = (cur === "compact")
-            ? "normal"
-            : (cur === "normal" ? "large" : "compact");
+        var cur = currentPresetName();
+        var next = (cur === "compact") ? "normal" : (cur === "normal" ? "large" : "compact");
+        if (isHub) {
+            Plasmoid.configuration.hubWidth = 0;
+            Plasmoid.configuration.hubHeight = 0;
+            Plasmoid.configuration.hubSizePreset = next;
+        } else {
+            Plasmoid.configuration.minimalWidth = 0;
+            Plasmoid.configuration.minimalHeight = 0;
+            Plasmoid.configuration.minimalSizePreset = next;
+        }
+        Qt.callLater(applyTargetWindowSize);
+    }
+
+    // Right-click handler inside the popup/window (intercepts press so Plasma does not show the bar's context menu,
+    // while keeping left-clicks and scroll wheel completely untouched for inner controls).
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton
+        hoverEnabled: false
+        z: 9
+        onPressed: function(mouse) {
+            if (mouse.button === Qt.RightButton) {
+                mouse.accepted = true;
+                popupContextMenu.popup(mouse.x, mouse.y);
+            }
+        }
+    }
+
+    QQC2.Menu {
+        id: popupContextMenu
+
+        // 1. Session controls (always accessible even when hidden in tiny Minimal mode)
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.running
+                ? (fullRoot.appletRoot.canPauseCurrent ? fullRoot.appletRoot.t("pause") : fullRoot.appletRoot.t("stopAndSave"))
+                : (fullRoot.appletRoot.paused ? fullRoot.appletRoot.t("resume") : fullRoot.appletRoot.t("start"))
+            icon.name: fullRoot.appletRoot.running
+                ? (fullRoot.appletRoot.canPauseCurrent ? "media-playback-pause" : "media-playback-stop")
+                : "media-playback-start"
+            onTriggered: fullRoot.appletRoot.togglePlayPauseOrStop()
+        }
+
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.inBreakPhase ? fullRoot.appletRoot.t("skipBreak") : fullRoot.appletRoot.t("stopAndSave")
+            icon.name: fullRoot.appletRoot.inBreakPhase ? "media-skip-forward" : "document-save"
+            visible: (fullRoot.appletRoot.running || fullRoot.appletRoot.paused)
+                     && (fullRoot.appletRoot.canPauseCurrent || fullRoot.appletRoot.inBreakPhase)
+            height: visible ? implicitHeight : 0
+            onTriggered: fullRoot.appletRoot.inBreakPhase
+                ? fullRoot.appletRoot.dismissBreak()
+                : fullRoot.appletRoot.stopAndSaveSession()
+        }
+
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.t("reset")
+            icon.name: "edit-reset"
+            visible: fullRoot.appletRoot.running || fullRoot.appletRoot.paused || fullRoot.appletRoot.currentElapsedSec > 0
+            height: visible ? implicitHeight : 0
+            onTriggered: fullRoot.appletRoot.resetSessionWithoutSaving()
+        }
+
+        QQC2.MenuSeparator {}
+
+        // 2. Window & view controls (only inside the popup/window menu, NOT on the panel bar menu)
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.t("homeTooltip")
+            icon.name: fullRoot.appletRoot.showHubView ? "chronometer" : "go-home"
+            onTriggered: fullRoot.appletRoot.showHubView = !fullRoot.appletRoot.showHubView
+        }
+
+        QQC2.MenuItem {
+            text: Plasmoid.configuration.showClockAnimation
+                ? fullRoot.appletRoot.t("hideRingTooltip")
+                : fullRoot.appletRoot.t("showRingTooltip")
+            icon.name: Plasmoid.configuration.showClockAnimation ? "view-hidden" : "view-visible"
+            checkable: true
+            checked: Plasmoid.configuration.showClockAnimation
+            onTriggered: Plasmoid.configuration.showClockAnimation = !Plasmoid.configuration.showClockAnimation
+        }
+
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.t("sizeTooltip", fullRoot.currentPresetName())
+            icon.name: "transform-scale"
+            onTriggered: fullRoot.cycleSizePreset()
+        }
+
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.t("pinTooltip")
+            icon.name: "window-pin"
+            checkable: true
+            checked: fullRoot.appletRoot.pinned
+            onTriggered: fullRoot.appletRoot.pinned = !fullRoot.appletRoot.pinned
+        }
+
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.t("settingsTooltip")
+            icon.name: "configure"
+            onTriggered: Plasmoid.internalAction("configure").trigger()
+        }
+
+        QQC2.MenuSeparator {}
+
+        // 3. Same quick-start mode & preset items shown when right-clicking the panel bar element
+        QQC2.MenuItem {
+            text: "⚡  " + fullRoot.appletRoot.t("ctxStartStopwatch")
+            icon.name: "chronometer"
+            onTriggered: fullRoot.appletRoot.startStopwatch()
+        }
+
+        QQC2.MenuSeparator {}
+
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.timerPresetText(0)
+            visible: fullRoot.appletRoot.timerPresets.length > 0
+            height: visible ? implicitHeight : 0
+            onTriggered: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[0])
+        }
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.timerPresetText(1)
+            visible: fullRoot.appletRoot.timerPresets.length > 1
+            height: visible ? implicitHeight : 0
+            onTriggered: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[1])
+        }
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.timerPresetText(2)
+            visible: fullRoot.appletRoot.timerPresets.length > 2
+            height: visible ? implicitHeight : 0
+            onTriggered: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[2])
+        }
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.timerPresetText(3)
+            visible: fullRoot.appletRoot.timerPresets.length > 3
+            height: visible ? implicitHeight : 0
+            onTriggered: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[3])
+        }
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.timerPresetText(4)
+            visible: fullRoot.appletRoot.timerPresets.length > 4
+            height: visible ? implicitHeight : 0
+            onTriggered: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[4])
+        }
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.timerPresetText(5)
+            visible: fullRoot.appletRoot.timerPresets.length > 5
+            height: visible ? implicitHeight : 0
+            onTriggered: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[5])
+        }
+
+        QQC2.MenuSeparator {}
+
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.pomodoroPresetText(0)
+            visible: fullRoot.appletRoot.pomodoroPresets.length > 0
+            height: visible ? implicitHeight : 0
+            onTriggered: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[0].focus, fullRoot.appletRoot.pomodoroPresets[0].brk)
+        }
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.pomodoroPresetText(1)
+            visible: fullRoot.appletRoot.pomodoroPresets.length > 1
+            height: visible ? implicitHeight : 0
+            onTriggered: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[1].focus, fullRoot.appletRoot.pomodoroPresets[1].brk)
+        }
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.pomodoroPresetText(2)
+            visible: fullRoot.appletRoot.pomodoroPresets.length > 2
+            height: visible ? implicitHeight : 0
+            onTriggered: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[2].focus, fullRoot.appletRoot.pomodoroPresets[2].brk)
+        }
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.pomodoroPresetText(3)
+            visible: fullRoot.appletRoot.pomodoroPresets.length > 3
+            height: visible ? implicitHeight : 0
+            onTriggered: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[3].focus, fullRoot.appletRoot.pomodoroPresets[3].brk)
+        }
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.pomodoroPresetText(4)
+            visible: fullRoot.appletRoot.pomodoroPresets.length > 4
+            height: visible ? implicitHeight : 0
+            onTriggered: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[4].focus, fullRoot.appletRoot.pomodoroPresets[4].brk)
+        }
+        QQC2.MenuItem {
+            text: fullRoot.appletRoot.pomodoroPresetText(5)
+            visible: fullRoot.appletRoot.pomodoroPresets.length > 5
+            height: visible ? implicitHeight : 0
+            onTriggered: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[5].focus, fullRoot.appletRoot.pomodoroPresets[5].brk)
+        }
     }
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Kirigami.Units.smallSpacing
-        spacing: Kirigami.Units.smallSpacing
+        anchors.margins: fullRoot.numberOnlyStage ? 2 : (fullRoot.hideToolbar ? 4 : Kirigami.Units.smallSpacing)
+        spacing: fullRoot.hideToolbar ? 2 : Kirigami.Units.smallSpacing
+        z: 2
 
-        // Top Navigation Bar: Corner Home ("casita"), Streak pill, Hide/Show Ring, Size, Pin, Settings
+        // Top Navigation Bar (auto-hides when Minimal window shrinks)
         RowLayout {
             Layout.fillWidth: true
+            visible: !fullRoot.hideToolbar
             spacing: 4
 
-            // Corner Home ("casita") button -> switches between Minimal Big-Digits View and Fokus-like Hub View
             PlasmaComponents.ToolButton {
                 icon.name: fullRoot.appletRoot.showHubView ? "chronometer" : "go-home"
                 checkable: true
@@ -72,7 +372,6 @@ PlasmaExtras.Representation {
                 onClicked: fullRoot.appletRoot.showHubView = !fullRoot.appletRoot.showHubView
             }
 
-            // Active streak badge (click jumps right to Streaks chart in Hub)
             PlasmaComponents.ToolButton {
                 text: "🔥 " + fullRoot.appletRoot.t("daysUnit", fullRoot.activeModeStats.currentStreak)
                 font.pixelSize: Kirigami.Theme.smallFont.pixelSize
@@ -84,7 +383,6 @@ PlasmaExtras.Representation {
 
             Item { Layout.fillWidth: true }
 
-            // Toggle animated clock ring (Fokus clock ring with option to remove/hide)
             PlasmaComponents.ToolButton {
                 visible: !fullRoot.appletRoot.showHubView
                 icon.name: Plasmoid.configuration.showClockAnimation ? "view-visible" : "view-hidden"
@@ -95,15 +393,13 @@ PlasmaExtras.Representation {
                 onClicked: Plasmoid.configuration.showClockAnimation = !Plasmoid.configuration.showClockAnimation
             }
 
-            // Cycle popup size (Compact / Normal / Large)
             PlasmaComponents.ToolButton {
                 icon.name: "transform-scale"
-                PlasmaComponents.ToolTip.text: fullRoot.appletRoot.t("sizeTooltip", Plasmoid.configuration.popupSizePreset || "normal")
+                PlasmaComponents.ToolTip.text: fullRoot.appletRoot.t("sizeTooltip", fullRoot.currentPresetName())
                 PlasmaComponents.ToolTip.visible: hovered
                 onClicked: fullRoot.cycleSizePreset()
             }
 
-            // Pin button (keep popup open when clicking outside)
             PlasmaComponents.ToolButton {
                 icon.name: "window-pin"
                 checkable: true
@@ -113,7 +409,6 @@ PlasmaExtras.Representation {
                 onToggled: fullRoot.appletRoot.pinned = checked
             }
 
-            // Settings button
             PlasmaComponents.ToolButton {
                 icon.name: "configure"
                 PlasmaComponents.ToolTip.text: fullRoot.appletRoot.t("settingsTooltip")
@@ -122,10 +417,10 @@ PlasmaExtras.Representation {
             }
         }
 
-        // Dismissible Earned Break Banner (Fokus-style proportional or fixed break with Dismiss / Quitar button)
+        // Dismissible Earned Break Banner
         Rectangle {
             Layout.fillWidth: true
-            visible: fullRoot.appletRoot.breakSuggestionVisible
+            visible: fullRoot.appletRoot.breakSuggestionVisible && !fullRoot.hideToolbar
             implicitHeight: breakRow.implicitHeight + Kirigami.Units.smallSpacing * 2
             radius: Kirigami.Units.cornerRadius
             color: Qt.alpha(Kirigami.Theme.positiveTextColor, 0.16)
@@ -164,44 +459,50 @@ PlasmaExtras.Representation {
             }
         }
 
-        // Main Content Switcher: Minimal Big-Number View vs Hub View
-        StackLayout {
+        // Decoupled View Host (avoids StackLayout coupling MinimalView's minimum/implicit size to HubView!)
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            currentIndex: fullRoot.appletRoot.showHubView ? 1 : 0
 
             MinimalView {
+                anchors.fill: parent
+                visible: !fullRoot.isHub
                 appletRoot: fullRoot.appletRoot
             }
 
-            HubView {
-                id: hubViewItem
-                appletRoot: fullRoot.appletRoot
+            Loader {
+                anchors.fill: parent
+                active: fullRoot.isHub
+                visible: fullRoot.isHub
+                sourceComponent: HubView {
+                    appletRoot: fullRoot.appletRoot
+                }
             }
         }
     }
 
-    // Bottom-right interactive resize grip so the user can freely drag-resize the popup
+    // Bottom-right interactive resize grip (saves separate size for Minimal vs Hub!)
     Item {
         id: resizeGrip
-        width: 16
-        height: 16
+        width: 14
+        height: 14
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         z: 10
 
         Canvas {
             anchors.fill: parent
+            visible: !fullRoot.numberOnlyStage
             onPaint: {
                 var ctx = getContext("2d");
                 ctx.reset();
                 ctx.strokeStyle = Qt.alpha(Kirigami.Theme.textColor, 0.35);
                 ctx.lineWidth = 1.4;
                 ctx.beginPath();
-                ctx.moveTo(width - 4, height - 11);
-                ctx.lineTo(width - 11, height - 4);
-                ctx.moveTo(width - 4, height - 7);
-                ctx.lineTo(width - 7, height - 4);
+                ctx.moveTo(width - 3, height - 10);
+                ctx.lineTo(width - 10, height - 3);
+                ctx.moveTo(width - 3, height - 6);
+                ctx.lineTo(width - 6, height - 3);
                 ctx.stroke();
             }
         }
@@ -224,14 +525,34 @@ PlasmaExtras.Representation {
             onPositionChanged: function(mouse) {
                 if (!pressed) return;
                 var gp = mapToGlobal(mouse.x, mouse.y);
-                var nw = Math.max(Kirigami.Units.gridUnit * 14, Math.min(Kirigami.Units.gridUnit * 40, Math.round(startW + (gp.x - startGlobalX))));
-                var nh = Math.max(Kirigami.Units.gridUnit * 12, Math.min(Kirigami.Units.gridUnit * 34, Math.round(startH + (gp.y - startGlobalY))));
-                Plasmoid.configuration.customPopupWidth = nw;
-                Plasmoid.configuration.customPopupHeight = nh;
+                var minW = fullRoot.Layout.minimumWidth;
+                var minH = fullRoot.Layout.minimumHeight;
+                var nw = Math.max(minW, Math.min(Kirigami.Units.gridUnit * 40, Math.round(startW + (gp.x - startGlobalX))));
+                var nh = Math.max(minH, Math.min(Kirigami.Units.gridUnit * 34, Math.round(startH + (gp.y - startGlobalY))));
+                if (fullRoot.isHub) {
+                    Plasmoid.configuration.hubWidth = nw;
+                    Plasmoid.configuration.hubHeight = nh;
+                } else {
+                    Plasmoid.configuration.minimalWidth = nw;
+                    Plasmoid.configuration.minimalHeight = nh;
+                }
+                if (fullRoot.ownsPopupWindow()) {
+                    var win = Window.window;
+                    var padW = Math.max(0, win.width - fullRoot.width);
+                    var padH = Math.max(0, win.height - fullRoot.height);
+                    win.width = nw + padW;
+                    win.height = nh + padH;
+                }
             }
             onDoubleClicked: {
-                Plasmoid.configuration.customPopupWidth = 0;
-                Plasmoid.configuration.customPopupHeight = 0;
+                if (fullRoot.isHub) {
+                    Plasmoid.configuration.hubWidth = 0;
+                    Plasmoid.configuration.hubHeight = 0;
+                } else {
+                    Plasmoid.configuration.minimalWidth = 0;
+                    Plasmoid.configuration.minimalHeight = 0;
+                }
+                Qt.callLater(fullRoot.applyTargetWindowSize);
             }
         }
     }

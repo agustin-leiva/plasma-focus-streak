@@ -117,8 +117,8 @@ PlasmoidItem {
         return modeLabel + " • " + t("currentStreak") + ": " + t("daysUnit", modeStats.currentStreak);
     }
 
-    switchWidth: Kirigami.Units.gridUnit * 12
-    switchHeight: Kirigami.Units.gridUnit * 10
+    switchWidth: Kirigami.Units.gridUnit * 4
+    switchHeight: Kirigami.Units.gridUnit * 2.5
 
     NotificationHelper {
         id: notifier
@@ -530,7 +530,7 @@ PlasmoidItem {
     function pomodoroPresetText(idx) {
         if (idx >= pomodoroPresets.length) return "";
         var p = pomodoroPresets[idx];
-        return "🍅  " + Engine.formatPomodoroPreset(p.focus, p.brk) + "  " + t("focusBreakTag");
+        return "🍅  " + Engine.formatPomodoroPreset(p.focus, p.brk);
     }
 
     // Right-click menu (org.kde.plasma.timer style quick start presets + Pomodoro (Focus|Break) + Stopwatch)

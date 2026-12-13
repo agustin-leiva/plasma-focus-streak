@@ -267,12 +267,6 @@ ColumnLayout {
                                     font.weight: Font.DemiBold
                                 }
 
-                                PlasmaComponents.Label {
-                                    text: hubRoot.appletRoot.t("focusBreakTag")
-                                    font: Kirigami.Theme.smallFont
-                                    opacity: 0.65
-                                }
-
                                 Item { Layout.fillWidth: true }
 
                                 PlasmaComponents.ToolButton {
@@ -499,7 +493,7 @@ ColumnLayout {
                         },
                         {
                             title: hubRoot.appletRoot.t("todayFocus"),
-                            val: hubRoot.currentFilterStats.todayMinutes + "m (" + hubRoot.currentFilterStats.todaySessions + ")"
+                            val: hubRoot.currentFilterStats.todayMinutes + "m · " + hubRoot.currentFilterStats.todaySessions
                         },
                         {
                             title: hubRoot.appletRoot.t("stopwatchRecord"),
