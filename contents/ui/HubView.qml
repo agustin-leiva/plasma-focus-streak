@@ -361,7 +361,7 @@ ColumnLayout {
                     anchors.rightMargin: Kirigami.Units.smallSpacing * 1.5
 
                     PlasmaComponents.Label {
-                        text: "⚡ " + hubRoot.appletRoot.t("currentStreak") + ": " + hubRoot.appletRoot.t("daysUnit", hubRoot.stopwatchStats.currentStreak)
+                        text: "⏱ " + hubRoot.appletRoot.t("currentStreak") + ": " + hubRoot.appletRoot.t("daysUnit", hubRoot.stopwatchStats.currentStreak)
                         font.weight: Font.DemiBold
                         font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                     }
@@ -436,8 +436,8 @@ ColumnLayout {
 
                     PlasmaComponents.Button {
                         Layout.fillWidth: true
-                        icon.name: "media-playback-start"
-                        text: "⚡  " + hubRoot.appletRoot.t("ctxStartStopwatch")
+                        icon.name: "chronometer"
+                        text: hubRoot.appletRoot.t("ctxStartStopwatch")
                         onClicked: {
                             hubRoot.appletRoot.startStopwatch();
                             hubRoot.appletRoot.showHubView = false;

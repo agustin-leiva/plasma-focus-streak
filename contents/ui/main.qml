@@ -559,9 +559,9 @@ PlasmoidItem {
         PlasmaCore.Action {
             isSeparator: true
         },
-        // Direct Stopwatch launch
+        // Direct Stopwatch launch (single representative stopwatch icon, no duplicate emoji)
         PlasmaCore.Action {
-            text: "⚡  " + root.t("ctxStartStopwatch")
+            text: root.t("ctxStartStopwatch")
             icon.name: "chronometer"
             onTriggered: root.startStopwatch()
         },

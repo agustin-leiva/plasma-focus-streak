@@ -403,7 +403,7 @@ PlasmaExtras.Representation {
 
                 // 3. Same quick-start mode & preset items shown when right-clicking the panel bar element
                 PopupMenuRow {
-                    text: "⚡  " + fullRoot.appletRoot.t("ctxStartStopwatch")
+                    text: fullRoot.appletRoot.t("ctxStartStopwatch")
                     iconName: "chronometer"
                     onActivated: fullRoot.appletRoot.startStopwatch()
                 }
@@ -438,13 +438,16 @@ PlasmaExtras.Representation {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: fullRoot.numberOnlyStage ? 2 : (fullRoot.hideToolbar ? 4 : Kirigami.Units.smallSpacing)
-        spacing: fullRoot.hideToolbar ? 2 : Kirigami.Units.smallSpacing
+        anchors.margins: fullRoot.isHub ? Kirigami.Units.smallSpacing : 0
+        spacing: fullRoot.isHub ? Kirigami.Units.smallSpacing : 0
         z: 2
 
         // Top Navigation Bar (auto-hides when Minimal window shrinks)
         RowLayout {
             Layout.fillWidth: true
+            Layout.topMargin: fullRoot.isHub ? 0 : Kirigami.Units.smallSpacing
+            Layout.leftMargin: fullRoot.isHub ? 0 : Kirigami.Units.smallSpacing
+            Layout.rightMargin: fullRoot.isHub ? 0 : Kirigami.Units.smallSpacing
             visible: !fullRoot.hideToolbar
             spacing: 4
 
@@ -505,6 +508,9 @@ PlasmaExtras.Representation {
         // Dismissible Earned Break Banner
         Rectangle {
             Layout.fillWidth: true
+            Layout.leftMargin: fullRoot.isHub ? 0 : Kirigami.Units.smallSpacing
+            Layout.rightMargin: fullRoot.isHub ? 0 : Kirigami.Units.smallSpacing
+            Layout.topMargin: fullRoot.isHub ? 0 : 4
             visible: fullRoot.appletRoot.breakSuggestionVisible && !fullRoot.hideToolbar
             implicitHeight: breakRow.implicitHeight + Kirigami.Units.smallSpacing * 2
             radius: Kirigami.Units.cornerRadius

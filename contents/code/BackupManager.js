@@ -23,6 +23,8 @@ var SETTINGS_KEYS = [
     "keepRingOnShrink",
     "windowProgressBarWidthPercent",
     "windowProgressBarThickness",
+    "windowEdgeMargin",
+    "windowTimeBarSpacing",
     "playSoundOnFinish",
     "soundPath",
     "sendNotifications",

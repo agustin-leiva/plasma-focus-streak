@@ -71,6 +71,12 @@
     <entry name="windowProgressBarThickness" type="Int">
       <default>6</default>
     </entry>
+    <entry name="windowEdgeMargin" type="Int">
+      <default>6</default>
+    </entry>
+    <entry name="windowTimeBarSpacing" type="Int">
+      <default>6</default>
+    </entry>
     <entry name="playSoundOnFinish" type="Bool">
       <default>true</default>
     </entry>

@@ -20,6 +20,8 @@ KCMUtils.SimpleKCM {
 
     property alias cfg_windowProgressBarWidthPercent: winBarLengthSpin.value
     property alias cfg_windowProgressBarThickness: winBarThicknessSpin.value
+    property alias cfg_windowEdgeMargin: winEdgeMarginSpin.value
+    property alias cfg_windowTimeBarSpacing: winTimeBarSpacingSpin.value
 
     property alias cfg_keepTimeOnShrink: keepTimeCheck.checked
     property alias cfg_keepProgressBarOnShrink: keepBarCheck.checked
@@ -124,8 +126,22 @@ KCMUtils.SimpleKCM {
         QQC2.SpinBox {
             id: winBarThicknessSpin
             from: 2
-            to: 36
+            to: 60
             Kirigami.FormData.label: cfgGeneral.t("cfgWinBarThickness")
+        }
+
+        QQC2.SpinBox {
+            id: winEdgeMarginSpin
+            from: 0
+            to: 48
+            Kirigami.FormData.label: cfgGeneral.t("cfgWinEdgeMargin")
+        }
+
+        QQC2.SpinBox {
+            id: winTimeBarSpacingSpin
+            from: 0
+            to: 48
+            Kirigami.FormData.label: cfgGeneral.t("cfgWinTimeBarSpacing")
         }
 
         ColumnLayout {

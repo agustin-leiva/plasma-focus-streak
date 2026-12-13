@@ -37,6 +37,8 @@ KCMUtils.SimpleKCM {
     property bool cfg_keepRingOnShrink: false
     property int cfg_windowProgressBarWidthPercent: 88
     property int cfg_windowProgressBarThickness: 6
+    property int cfg_windowEdgeMargin: 6
+    property int cfg_windowTimeBarSpacing: 6
     property bool cfg_playSoundOnFinish: true
     property string cfg_soundPath: "/usr/share/sounds/freedesktop/stereo/complete.oga"
     property bool cfg_sendNotifications: true

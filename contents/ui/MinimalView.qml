@@ -6,22 +6,30 @@ import org.kde.kirigami as Kirigami
 
 import "../code/TimerEngine.js" as Engine
 
-// Minimal big-number & progress-bar view with user-configurable shrink rules:
-// By default for general users, shrinking hides everything except the time digits.
-// Users can freely choose what stays visible when shrunk (e.g., Time + Progress Bar,
-// or ONLY Progress Bar by unchecking Time, or keeping buttons/ring/badge),
-// and customize the window progress bar's length (% width) and thickness (px).
+// Minimal big-number & progress-bar view with user-configurable shrink rules, bar dimensions, and margins:
+// - windowEdgeMargin: exact margin (px) between window borders and the time / progress bar.
+// - windowTimeBarSpacing: exact vertical gap (px) between the time digits and the progress bar.
+// - windowProgressBarWidthPercent & windowProgressBarThickness: length (%) and thickness (px) of the bar,
+//   allocated with explicit Layout heights and clipped pill Canvas rendering so thick bars never cut off.
 Item {
     id: minimalRoot
 
     required property var appletRoot
 
+    readonly property int edgeMargin: Math.max(0, Math.min(48,
+        Plasmoid.configuration.windowEdgeMargin !== undefined ? Plasmoid.configuration.windowEdgeMargin : 6))
+    readonly property int timeBarSpacing: Math.max(0, Math.min(48,
+        Plasmoid.configuration.windowTimeBarSpacing !== undefined ? Plasmoid.configuration.windowTimeBarSpacing : 6))
+
+    readonly property int innerW: Math.max(16, width - edgeMargin * 2)
+    readonly property int innerH: Math.max(12, height - edgeMargin * 2)
+
     readonly property bool isShrunkSmall: width < 175 || height < 135
     readonly property bool isShrunkMedium: width < 245 || height < 225
 
     readonly property bool showRing: Plasmoid.configuration.showClockAnimation && (
-        (!isShrunkMedium && centerStage.dialSize >= 145)
-        || (Plasmoid.configuration.keepRingOnShrink && centerStage.dialSize >= 56)
+        (!isShrunkMedium && Math.min(innerW, innerH) >= 145)
+        || (Plasmoid.configuration.keepRingOnShrink && Math.min(innerW, innerH) >= 56)
     )
 
     readonly property bool wantBadge: (!isShrunkSmall && height >= 165 && width >= 185)
@@ -38,10 +46,27 @@ Item {
     readonly property bool barOnlyStage: !showTime && wantLinearBar && !showRing && !wantControls && !wantBadge
 
     readonly property int barWidthPercent: Math.max(20, Math.min(100, Plasmoid.configuration.windowProgressBarWidthPercent || 88))
-    readonly property int barConfiguredThickness: Math.max(2, Math.min(36, Plasmoid.configuration.windowProgressBarThickness || 6))
-    readonly property int barEffectiveHeight: barOnlyStage
-        ? Math.max(2, Math.min(barConfiguredThickness, Math.max(4, height - 4)))
-        : Math.max(2, Math.min(barConfiguredThickness, Math.max(3, Math.round(height * 0.28))))
+    readonly property int barConfiguredThickness: Math.max(2, Math.min(60, Plasmoid.configuration.windowProgressBarThickness || 6))
+
+    // Reserve enough vertical space for digits/controls when visible, while allowing genuinely thick bars without clipping
+    readonly property int controlsReserveH: wantControls ? 40 : 0
+    readonly property int effectiveTimeBarGap: (wantLinearBar && (showTime || showRing || wantBadge))
+        ? Math.min(timeBarSpacing, Math.max(0, innerH - controlsReserveH - 18))
+        : 0
+    readonly property int minTimeReserveH: barOnlyStage ? 0 : (showRing ? 70 : (showTime ? 16 : 0))
+    readonly property int barEffectiveHeight: !wantLinearBar
+        ? 0
+        : (barOnlyStage
+            ? Math.max(2, Math.min(barConfiguredThickness, innerH))
+            : Math.max(2, Math.min(barConfiguredThickness, Math.max(2, innerH - controlsReserveH - effectiveTimeBarGap - minTimeReserveH))))
+
+    readonly property int barEffectiveWidth: Math.max(16, Math.round(innerW * (barWidthPercent / 100.0)))
+
+    readonly property int availableCenterH: Math.max(
+        14,
+        innerH - (wantLinearBar ? (barEffectiveHeight + effectiveTimeBarGap) : 0)
+               - (wantControls ? (controlsRow.implicitHeight + 6) : 0)
+    )
 
     readonly property color stateAccent: appletRoot.isNewRecord
         ? Kirigami.Theme.positiveTextColor
@@ -69,181 +94,265 @@ Item {
         return appletRoot.t("modeTimer");
     }
 
-    ColumnLayout {
+    Item {
+        id: paddedBox
         anchors.fill: parent
-        spacing: minimalRoot.isShrunkSmall ? 3 : Kirigami.Units.smallSpacing
+        anchors.margins: minimalRoot.edgeMargin
 
-        // Top spacer when rendering Progress-Bar-Only mode so the bar sits dead-center vertically
-        Item {
-            visible: minimalRoot.barOnlyStage
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-        }
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 0
 
-        // Center clock / digits stage (hidden cleanly when user chooses Progress-Bar-Only on shrink!)
-        Item {
-            id: centerStage
-            visible: !minimalRoot.barOnlyStage && (minimalRoot.showTime || minimalRoot.showRing || minimalRoot.wantBadge)
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-
-            readonly property real dialSize: Math.min(width * 0.88, height * 0.94)
-
-            ClockRing {
-                id: animatedRing
-                visible: minimalRoot.showRing
-                anchors.centerIn: parent
-                width: centerStage.dialSize
-                height: centerStage.dialSize
-                lineWidth: Math.max(4, Math.round(centerStage.dialSize * 0.045))
-                progress: minimalRoot.appletRoot.progressFraction
-                running: minimalRoot.appletRoot.running
-                isBreak: minimalRoot.appletRoot.inBreakPhase
-                isNewRecord: minimalRoot.appletRoot.isNewRecord
+            // Top elastic spacer centers [Time + Gap + Bar] vertically while keeping exact timeBarSpacing between Time and Bar
+            Item {
+                visible: !minimalRoot.showRing
+                Layout.fillWidth: true
+                Layout.fillHeight: true
             }
 
-            ColumnLayout {
-                anchors.centerIn: parent
-                width: minimalRoot.showRing ? centerStage.dialSize * 0.78 : parent.width * 0.96
-                height: minimalRoot.isShrunkSmall ? parent.height : implicitHeight
-                spacing: minimalRoot.isShrunkSmall ? 0 : 2
+            // Center clock / digits stage
+            Item {
+                id: centerStage
+                visible: !minimalRoot.barOnlyStage && (minimalRoot.showTime || minimalRoot.showRing || minimalRoot.wantBadge)
+                Layout.fillWidth: true
+                Layout.fillHeight: minimalRoot.showRing
+                Layout.preferredHeight: minimalRoot.showRing
+                    ? minimalRoot.availableCenterH
+                    : Math.min(minimalRoot.availableCenterH, digitsStack.implicitHeight)
+                Layout.maximumHeight: minimalRoot.availableCenterH
 
-                PlasmaComponents.Label {
-                    visible: minimalRoot.wantBadge
-                    Layout.alignment: Qt.AlignHCenter
-                    text: minimalRoot.appletRoot.statusBadgeText
-                    font.weight: Font.Bold
-                    font.letterSpacing: 1.1
-                    font.pixelSize: Math.max(9, Math.min(14, Math.round(Math.min(centerStage.width, centerStage.height) * 0.068)))
-                    color: minimalRoot.stateAccent
+                readonly property real dialSize: Math.min(width * 0.90, height * 0.96)
+
+                ClockRing {
+                    id: animatedRing
+                    visible: minimalRoot.showRing
+                    anchors.centerIn: parent
+                    width: centerStage.dialSize
+                    height: centerStage.dialSize
+                    lineWidth: Math.max(4, Math.round(centerStage.dialSize * 0.045))
+                    progress: minimalRoot.appletRoot.progressFraction
+                    running: minimalRoot.appletRoot.running
+                    isBreak: minimalRoot.appletRoot.inBreakPhase
+                    isNewRecord: minimalRoot.appletRoot.isNewRecord
                 }
 
-                PlasmaComponents.Label {
-                    id: bigDigits
-                    visible: minimalRoot.showTime
-                    Layout.fillWidth: true
-                    Layout.fillHeight: minimalRoot.isShrunkSmall
-                    Layout.maximumHeight: minimalRoot.isShrunkSmall
-                        ? centerStage.height
-                        : Math.max(20, centerStage.height * (minimalRoot.wantBadge ? 0.58 : 0.88))
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    text: minimalRoot.appletRoot.displayTimeText
-                    font.features: ({ "tnum": 1 })
-                    font.weight: Font.Bold
-                    fontSizeMode: Text.Fit
-                    minimumPixelSize: 10
-                    font.pixelSize: {
-                        var base = minimalRoot.showRing
-                            ? centerStage.dialSize * 0.24
-                            : Math.min(centerStage.width * (minimalRoot.isShrunkSmall ? 0.33 : 0.28),
-                                       centerStage.height * (minimalRoot.isShrunkSmall ? 0.76 : 0.56));
-                        var lenFactor = text.length > 5 ? 0.70 : 1.0;
-                        return Math.max(12, Math.round(base * lenFactor));
-                    }
-                    color: minimalRoot.appletRoot.isNewRecord
-                        ? Kirigami.Theme.positiveTextColor
-                        : (minimalRoot.appletRoot.inBreakPhase ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.textColor)
-                    opacity: minimalRoot.appletRoot.paused ? 0.65 : 1.0
+                ColumnLayout {
+                    id: digitsStack
+                    anchors.centerIn: parent
+                    width: minimalRoot.showRing ? centerStage.dialSize * 0.78 : parent.width
+                    spacing: minimalRoot.isShrunkSmall ? 0 : 2
 
-                    MouseArea {
-                        anchors.fill: parent
-                        acceptedButtons: Qt.NoButton
-                        onWheel: function(wheel) {
-                            if (!minimalRoot.appletRoot.running && !minimalRoot.appletRoot.paused && minimalRoot.appletRoot.currentMode === "timer") {
-                                minimalRoot.appletRoot.adjustIdleTimerSeconds(wheel.angleDelta.y > 0 ? 60 : -60);
+                    PlasmaComponents.Label {
+                        id: badgeLabel
+                        visible: minimalRoot.wantBadge
+                        Layout.alignment: Qt.AlignHCenter
+                        text: minimalRoot.appletRoot.statusBadgeText
+                        font.weight: Font.Bold
+                        font.letterSpacing: 1.1
+                        font.pixelSize: Math.max(9, Math.min(14, Math.round(Math.min(minimalRoot.innerW, minimalRoot.availableCenterH) * 0.08)))
+                        color: minimalRoot.stateAccent
+                    }
+
+                    PlasmaComponents.Label {
+                        id: bigDigits
+                        visible: minimalRoot.showTime
+                        Layout.fillWidth: true
+                        readonly property int maxDigitsBoxH: Math.max(
+                            14,
+                            minimalRoot.availableCenterH
+                                - (badgeLabel.visible ? badgeLabel.implicitHeight + 2 : 0)
+                                - (subLabel.visible ? subLabel.implicitHeight + 2 : 0)
+                        )
+                        Layout.maximumHeight: maxDigitsBoxH
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        text: minimalRoot.appletRoot.displayTimeText
+                        font.features: ({ "tnum": 1 })
+                        font.weight: Font.Bold
+                        fontSizeMode: Text.Fit
+                        minimumPixelSize: 10
+                        font.pixelSize: {
+                            var base = minimalRoot.showRing
+                                ? centerStage.dialSize * 0.24
+                                : Math.min(minimalRoot.innerW * (minimalRoot.isShrunkSmall ? 0.34 : 0.29),
+                                           maxDigitsBoxH * 0.84);
+                            var lenFactor = text.length > 5 ? 0.70 : 1.0;
+                            return Math.max(12, Math.round(base * lenFactor));
+                        }
+                        color: minimalRoot.appletRoot.isNewRecord
+                            ? Kirigami.Theme.positiveTextColor
+                            : (minimalRoot.appletRoot.inBreakPhase ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.textColor)
+                        opacity: minimalRoot.appletRoot.paused ? 0.65 : 1.0
+
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.NoButton
+                            onWheel: function(wheel) {
+                                if (!minimalRoot.appletRoot.running && !minimalRoot.appletRoot.paused && minimalRoot.appletRoot.currentMode === "timer") {
+                                    minimalRoot.appletRoot.adjustIdleTimerSeconds(wheel.angleDelta.y > 0 ? 60 : -60);
+                                }
                             }
+                        }
+                    }
+
+                    PlasmaComponents.Label {
+                        id: subLabel
+                        visible: minimalRoot.wantSubtitle && minimalRoot.showTime
+                        Layout.alignment: Qt.AlignHCenter
+                        text: minimalRoot.subtitleText
+                        font: Kirigami.Theme.smallFont
+                        opacity: 0.75
+                        color: minimalRoot.appletRoot.isNewRecord
+                            ? Kirigami.Theme.positiveTextColor
+                            : Kirigami.Theme.textColor
+                    }
+                }
+            }
+
+            // Exact user-configurable gap between Time and Progress Bar
+            Item {
+                visible: minimalRoot.effectiveTimeBarGap > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: minimalRoot.effectiveTimeBarGap
+                Layout.minimumHeight: minimalRoot.effectiveTimeBarGap
+                Layout.maximumHeight: minimalRoot.effectiveTimeBarGap
+            }
+
+            // Configurable Window Progress Bar rendered via clipped stadium/pill Canvas so thick bars never cut or distort
+            Item {
+                id: windowProgressItem
+                visible: minimalRoot.wantLinearBar
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: minimalRoot.barEffectiveWidth
+                Layout.minimumWidth: minimalRoot.barEffectiveWidth
+                Layout.maximumWidth: minimalRoot.barEffectiveWidth
+                Layout.preferredHeight: minimalRoot.barEffectiveHeight
+                Layout.minimumHeight: minimalRoot.barEffectiveHeight
+                Layout.maximumHeight: minimalRoot.barEffectiveHeight
+
+                property real animProgress: Math.max(0.0, Math.min(1.0, minimalRoot.appletRoot.progressFraction))
+                Behavior on animProgress {
+                    NumberAnimation { duration: 180; easing.type: Easing.OutQuad }
+                }
+
+                onAnimProgressChanged: barCanvas.requestPaint()
+                onWidthChanged: barCanvas.requestPaint()
+                onHeightChanged: barCanvas.requestPaint()
+
+                Connections {
+                    target: minimalRoot
+                    function onStateAccentChanged() { barCanvas.requestPaint(); }
+                }
+
+                Canvas {
+                    id: barCanvas
+                    anchors.fill: parent
+                    antialiasing: true
+
+                    readonly property color trackCol: Qt.alpha(Kirigami.Theme.textColor, 0.16)
+                    onTrackColChanged: requestPaint()
+
+                    onPaint: {
+                        var ctx = getContext("2d");
+                        ctx.reset();
+                        var w = width;
+                        var h = height;
+                        if (w <= 0 || h <= 0) return;
+
+                        var r = Math.min(h / 2, w / 2);
+
+                        function pillPath(pw) {
+                            var pr = Math.min(h / 2, pw / 2);
+                            ctx.beginPath();
+                            ctx.moveTo(pr, 0);
+                            ctx.lineTo(pw - pr, 0);
+                            ctx.arc(pw - pr, pr, pr, -Math.PI / 2, Math.PI / 2, false);
+                            ctx.lineTo(pr, h);
+                            ctx.arc(pr, pr, pr, Math.PI / 2, -Math.PI / 2, false);
+                            ctx.closePath();
+                        }
+
+                        // Clip everything strictly inside outer pill contour
+                        ctx.save();
+                        pillPath(w);
+                        ctx.fillStyle = trackCol;
+                        ctx.fill();
+                        ctx.clip();
+
+                        var fillW = w * windowProgressItem.animProgress;
+                        if (fillW > 0.5) {
+                            ctx.fillStyle = minimalRoot.stateAccent;
+                            if (fillW >= h) {
+                                pillPath(fillW);
+                                ctx.fill();
+                            } else {
+                                ctx.fillRect(0, 0, fillW, h);
+                            }
+                        }
+                        ctx.restore();
+                    }
+                }
+            }
+
+            // Bottom elastic spacer
+            Item {
+                visible: !minimalRoot.showRing
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+            }
+
+            // Small gap before action controls when controls are visible
+            Item {
+                visible: minimalRoot.wantControls
+                Layout.fillWidth: true
+                Layout.preferredHeight: 6
+            }
+
+            // Action Controls Row
+            RowLayout {
+                id: controlsRow
+                visible: minimalRoot.wantControls
+                Layout.alignment: Qt.AlignHCenter
+                spacing: Kirigami.Units.smallSpacing
+
+                PlasmaComponents.Button {
+                    icon.name: minimalRoot.appletRoot.running
+                        ? (minimalRoot.appletRoot.canPauseCurrent ? "media-playback-pause" : "document-save")
+                        : "media-playback-start"
+                    text: minimalRoot.width < 220
+                        ? ""
+                        : (minimalRoot.appletRoot.running
+                            ? (minimalRoot.appletRoot.canPauseCurrent ? minimalRoot.appletRoot.t("pause") : minimalRoot.appletRoot.t("stopAndSave"))
+                            : (minimalRoot.appletRoot.paused ? minimalRoot.appletRoot.t("resume") : minimalRoot.appletRoot.t("start")))
+                    onClicked: minimalRoot.appletRoot.togglePlayPauseOrStop()
+                }
+
+                PlasmaComponents.Button {
+                    visible: (minimalRoot.appletRoot.running || minimalRoot.appletRoot.paused)
+                             && (minimalRoot.appletRoot.canPauseCurrent || minimalRoot.appletRoot.inBreakPhase)
+                    icon.name: minimalRoot.appletRoot.inBreakPhase ? "media-skip-forward" : "document-save"
+                    text: minimalRoot.width < 260
+                        ? ""
+                        : (minimalRoot.appletRoot.inBreakPhase
+                            ? minimalRoot.appletRoot.t("skipBreak")
+                            : minimalRoot.appletRoot.t("stopAndSave"))
+                    onClicked: {
+                        if (minimalRoot.appletRoot.inBreakPhase) {
+                            minimalRoot.appletRoot.dismissBreak();
+                        } else {
+                            minimalRoot.appletRoot.stopAndSaveSession();
                         }
                     }
                 }
 
-                PlasmaComponents.Label {
-                    visible: minimalRoot.wantSubtitle && minimalRoot.showTime
-                    Layout.alignment: Qt.AlignHCenter
-                    text: minimalRoot.subtitleText
-                    font: Kirigami.Theme.smallFont
-                    opacity: 0.75
-                    color: minimalRoot.appletRoot.isNewRecord
-                        ? Kirigami.Theme.positiveTextColor
-                        : Kirigami.Theme.textColor
+                PlasmaComponents.ToolButton {
+                    visible: (minimalRoot.appletRoot.running || minimalRoot.appletRoot.paused || minimalRoot.appletRoot.currentElapsedSec > 0)
+                             && minimalRoot.width >= 195
+                    icon.name: "edit-reset"
+                    PlasmaComponents.ToolTip.text: minimalRoot.appletRoot.t("reset")
+                    PlasmaComponents.ToolTip.visible: hovered
+                    onClicked: minimalRoot.appletRoot.resetSessionWithoutSaving()
                 }
-            }
-        }
-
-        // Configurable Window Progress Bar (customizable length % and thickness px!)
-        Rectangle {
-            id: windowProgressTrack
-            visible: minimalRoot.wantLinearBar
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: Math.max(20, Math.round(minimalRoot.width * (minimalRoot.barWidthPercent / 100.0)))
-            height: minimalRoot.barEffectiveHeight
-            radius: Math.round(height / 2)
-            color: Qt.alpha(Kirigami.Theme.textColor, 0.16)
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                width: Math.round(parent.width * Math.max(0.0, Math.min(1.0, minimalRoot.appletRoot.progressFraction)))
-                radius: parent.radius
-                color: minimalRoot.stateAccent
-
-                Behavior on width {
-                    NumberAnimation { duration: 180; easing.type: Easing.OutQuad }
-                }
-            }
-        }
-
-        // Bottom spacer when rendering Progress-Bar-Only mode
-        Item {
-            visible: minimalRoot.barOnlyStage
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-        }
-
-        // Action Controls Row
-        RowLayout {
-            visible: minimalRoot.wantControls
-            Layout.alignment: Qt.AlignHCenter
-            spacing: Kirigami.Units.smallSpacing
-
-            PlasmaComponents.Button {
-                icon.name: minimalRoot.appletRoot.running
-                    ? (minimalRoot.appletRoot.canPauseCurrent ? "media-playback-pause" : "document-save")
-                    : "media-playback-start"
-                text: minimalRoot.width < 220
-                    ? ""
-                    : (minimalRoot.appletRoot.running
-                        ? (minimalRoot.appletRoot.canPauseCurrent ? minimalRoot.appletRoot.t("pause") : minimalRoot.appletRoot.t("stopAndSave"))
-                        : (minimalRoot.appletRoot.paused ? minimalRoot.appletRoot.t("resume") : minimalRoot.appletRoot.t("start")))
-                onClicked: minimalRoot.appletRoot.togglePlayPauseOrStop()
-            }
-
-            PlasmaComponents.Button {
-                visible: (minimalRoot.appletRoot.running || minimalRoot.appletRoot.paused)
-                         && (minimalRoot.appletRoot.canPauseCurrent || minimalRoot.appletRoot.inBreakPhase)
-                icon.name: minimalRoot.appletRoot.inBreakPhase ? "media-skip-forward" : "document-save"
-                text: minimalRoot.width < 260
-                    ? ""
-                    : (minimalRoot.appletRoot.inBreakPhase
-                        ? minimalRoot.appletRoot.t("skipBreak")
-                        : minimalRoot.appletRoot.t("stopAndSave"))
-                onClicked: {
-                    if (minimalRoot.appletRoot.inBreakPhase) {
-                        minimalRoot.appletRoot.dismissBreak();
-                    } else {
-                        minimalRoot.appletRoot.stopAndSaveSession();
-                    }
-                }
-            }
-
-            PlasmaComponents.ToolButton {
-                visible: (minimalRoot.appletRoot.running || minimalRoot.appletRoot.paused || minimalRoot.appletRoot.currentElapsedSec > 0)
-                         && minimalRoot.width >= 195
-                icon.name: "edit-reset"
-                PlasmaComponents.ToolTip.text: minimalRoot.appletRoot.t("reset")
-                PlasmaComponents.ToolTip.visible: hovered
-                onClicked: minimalRoot.appletRoot.resetSessionWithoutSaving()
             }
         }
     }
