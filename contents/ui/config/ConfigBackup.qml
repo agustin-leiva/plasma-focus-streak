@@ -74,6 +74,24 @@ KCMUtils.SimpleKCM {
     property string cfg_chartFitMode: "linear"
     property string cfg_chartMetric: "minutes"
 
+    property bool cfg_hubShowTimer: true
+    property bool cfg_hubShowPomodoro: true
+    property bool cfg_hubShowStopwatch: true
+    property bool cfg_hubShowStreaks: true
+    property bool cfg_hubShowHistory: true
+    property bool cfg_streaksShowAll: true
+    property bool cfg_streaksShowTimer: true
+    property bool cfg_streaksShowPomodoro: true
+    property bool cfg_streaksShowStopwatch: true
+    property bool cfg_historyShowAll: true
+    property bool cfg_historyShowTimer: true
+    property bool cfg_historyShowPomodoro: true
+    property bool cfg_historyShowStopwatch: true
+    property string cfg_lastHubTabId: "timer"
+    property string cfg_lastStreaksFilter: "all"
+    property string cfg_lastHistoryFilter: "all"
+    property string cfg_lastHistorySort: "date_desc"
+
     property string cfg_sessionsHistoryJson: "[]"
     property string cfg_recordsJson: "{\"stopwatchMaxSec\":0,\"bestStreakTimer\":0,\"bestStreakPomodoro\":0,\"bestStreakStopwatch\":0,\"bestStreakAll\":0}"
 

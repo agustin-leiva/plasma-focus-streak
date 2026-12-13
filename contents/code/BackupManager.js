@@ -53,7 +53,24 @@ var SETTINGS_KEYS = [
     "chartWindowDays",
     "chartProjectionDays",
     "chartFitMode",
-    "chartMetric"
+    "chartMetric",
+    "hubShowTimer",
+    "hubShowPomodoro",
+    "hubShowStopwatch",
+    "hubShowStreaks",
+    "hubShowHistory",
+    "streaksShowAll",
+    "streaksShowTimer",
+    "streaksShowPomodoro",
+    "streaksShowStopwatch",
+    "historyShowAll",
+    "historyShowTimer",
+    "historyShowPomodoro",
+    "historyShowStopwatch",
+    "lastHubTabId",
+    "lastStreaksFilter",
+    "lastHistoryFilter",
+    "lastHistorySort"
 ];
 
 var B64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

@@ -524,7 +524,9 @@ PlasmaExtras.Representation {
                 text: "🔥 " + fullRoot.appletRoot.t("daysUnit", fullRoot.activeModeStats.currentStreak)
                 font.pixelSize: Kirigami.Theme.smallFont.pixelSize
                 onClicked: {
-                    fullRoot.appletRoot.activeHubTab = 3;
+                    if (Plasmoid.configuration.hubShowStreaks) {
+                        Plasmoid.configuration.lastHubTabId = "streaks";
+                    }
                     fullRoot.appletRoot.showHubView = true;
                 }
             }
@@ -628,82 +630,6 @@ PlasmaExtras.Representation {
                 sourceComponent: HubView {
                     appletRoot: fullRoot.appletRoot
                 }
-            }
-        }
-    }
-
-    // Bottom-right interactive resize grip (saves separate size for Minimal vs Hub!)
-    Item {
-        id: resizeGrip
-        width: 14
-        height: 14
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        z: 10
-
-        Canvas {
-            anchors.fill: parent
-            visible: !fullRoot.numberOnlyStage
-            onPaint: {
-                var ctx = getContext("2d");
-                ctx.reset();
-                ctx.strokeStyle = Qt.alpha(Kirigami.Theme.textColor, 0.35);
-                ctx.lineWidth = 1.4;
-                ctx.beginPath();
-                ctx.moveTo(width - 3, height - 10);
-                ctx.lineTo(width - 10, height - 3);
-                ctx.moveTo(width - 3, height - 6);
-                ctx.lineTo(width - 6, height - 3);
-                ctx.stroke();
-            }
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.SizeFDiagCursor
-            property real startGlobalX: 0
-            property real startGlobalY: 0
-            property int startW: 0
-            property int startH: 0
-
-            onPressed: function(mouse) {
-                var gp = mapToGlobal(mouse.x, mouse.y);
-                startGlobalX = gp.x;
-                startGlobalY = gp.y;
-                startW = fullRoot.width;
-                startH = fullRoot.height;
-            }
-            onPositionChanged: function(mouse) {
-                if (!pressed) return;
-                var gp = mapToGlobal(mouse.x, mouse.y);
-                var minW = fullRoot.Layout.minimumWidth;
-                var minH = fullRoot.Layout.minimumHeight;
-                var nw = Math.max(minW, Math.min(Kirigami.Units.gridUnit * 40, Math.round(startW + (gp.x - startGlobalX))));
-                var nh = Math.max(minH, Math.min(Kirigami.Units.gridUnit * 34, Math.round(startH + (gp.y - startGlobalY))));
-                if (fullRoot.isHub) {
-                    Plasmoid.configuration.hubWidth = nw;
-                    Plasmoid.configuration.hubHeight = nh;
-                } else {
-                    Plasmoid.configuration.minimalWidth = nw;
-                    Plasmoid.configuration.minimalHeight = nh;
-                }
-                if (fullRoot.ownsPopupWindow()) {
-                    var win = Window.window;
-                    var padW = Math.max(0, win.width - fullRoot.width);
-                    var padH = Math.max(0, win.height - fullRoot.height);
-                    win.width = nw + padW;
-                    win.height = nh + padH;
-                }
-            }
-            onDoubleClicked: {
-                if (fullRoot.isHub) {
-                    Plasmoid.configuration.hubWidth = 0;
-                    Plasmoid.configuration.hubHeight = 0;
-                } else {
-                    Plasmoid.configuration.minimalWidth = 0;
-                    Plasmoid.configuration.minimalHeight = 0;
-                }
-                Qt.callLater(fullRoot.applyTargetWindowSize);
             }
         }
     }

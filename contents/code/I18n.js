@@ -7,6 +7,7 @@ var STRINGS = {
         modePomodoro: "Pomodoro",
         modeStopwatch: "Stopwatch",
         tabStreaks: "Streaks",
+        tabHistory: "History",
         stateIdle: "READY",
         stateFocus: "FOCUS",
         stateBreak: "BREAK",
@@ -162,7 +163,25 @@ var STRINGS = {
         cfgMergeProgress: "Merge imported sessions with current history (instead of replacing)",
         cfgApplyImportBtn: "Import Selected Items",
         cfgImportSuccess: "Selected items imported! Click Apply or OK to save.",
-        cfgImportInvalid: "Invalid or incompatible backup JSON file."
+        cfgImportInvalid: "Invalid or incompatible backup JSON file.",
+        // History & Hub visibility
+        histAddBtn: "Add",
+        histCancelBtn: "Cancel",
+        histSaveBtn: "Save",
+        histEditTitle: "Edit Session",
+        histAddTitle: "New Manual Session",
+        histEmpty: "No recorded sessions in this filter yet",
+        histSortDateDesc: "Newest",
+        histSortDateAsc: "Oldest",
+        histSortDurDesc: "Longest",
+        histSortDurAsc: "Shortest",
+        histTodayBtn: "Today",
+        histMinShort: "min",
+        histSecShort: "sec",
+        cfgHubTabsSection: "Visible Tabs in Hub View",
+        cfgStreaksFiltersSection: "Visible Mode Filters inside Streaks",
+        cfgHistoryFiltersSection: "Visible Mode Filters inside History",
+        cfgShowAllFilter: "All (Combined)"
     },
     es: {
         appTitle: "Focus Timer & Streaks",
@@ -170,6 +189,7 @@ var STRINGS = {
         modePomodoro: "Pomodoro",
         modeStopwatch: "Cronómetro",
         tabStreaks: "Rachas",
+        tabHistory: "Historial",
         stateIdle: "LISTO",
         stateFocus: "ENFOQUE",
         stateBreak: "DESCANSO",
@@ -325,7 +345,25 @@ var STRINGS = {
         cfgMergeProgress: "Combinar sesiones importadas con el historial actual (en vez de reemplazar)",
         cfgApplyImportBtn: "Importar elementos seleccionados",
         cfgImportSuccess: "¡Elementos importados! Pulsá Aplicar o Aceptar para guardar.",
-        cfgImportInvalid: "El archivo seleccionado no es un backup JSON válido."
+        cfgImportInvalid: "El archivo seleccionado no es un backup JSON válido.",
+        // History & Hub visibility
+        histAddBtn: "Agregar",
+        histCancelBtn: "Cancelar",
+        histSaveBtn: "Guardar",
+        histEditTitle: "Editar registro",
+        histAddTitle: "Nuevo registro manual",
+        histEmpty: "Todavía no hay sesiones registradas en este filtro",
+        histSortDateDesc: "Recientes",
+        histSortDateAsc: "Antiguos",
+        histSortDurDesc: "Más largos",
+        histSortDurAsc: "Más cortos",
+        histTodayBtn: "Hoy",
+        histMinShort: "min",
+        histSecShort: "seg",
+        cfgHubTabsSection: "Pestañas visibles en el Hub",
+        cfgStreaksFiltersSection: "Filtros visibles dentro de Rachas",
+        cfgHistoryFiltersSection: "Filtros visibles dentro de Historial",
+        cfgShowAllFilter: "Todos (Combinado)"
     }
 };
 

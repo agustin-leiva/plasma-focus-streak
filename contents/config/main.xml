@@ -176,6 +176,57 @@
     <entry name="chartMetric" type="String">
       <default>minutes</default>
     </entry>
+    <entry name="hubShowTimer" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="hubShowPomodoro" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="hubShowStopwatch" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="hubShowStreaks" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="hubShowHistory" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="streaksShowAll" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="streaksShowTimer" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="streaksShowPomodoro" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="streaksShowStopwatch" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="historyShowAll" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="historyShowTimer" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="historyShowPomodoro" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="historyShowStopwatch" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="lastHubTabId" type="String">
+      <default>timer</default>
+    </entry>
+    <entry name="lastStreaksFilter" type="String">
+      <default>all</default>
+    </entry>
+    <entry name="lastHistoryFilter" type="String">
+      <default>all</default>
+    </entry>
+    <entry name="lastHistorySort" type="String">
+      <default>date_desc</default>
+    </entry>
   </group>
 
   <group name="Persistence">

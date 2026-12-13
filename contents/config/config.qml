@@ -7,6 +7,11 @@ ConfigModel {
         source: "config/ConfigGeneral.qml"
     }
     ConfigCategory {
+        name: "Hub & Views"
+        icon: "view-list-details"
+        source: "config/ConfigHub.qml"
+    }
+    ConfigCategory {
         name: "Modes & Breaks"
         icon: "chronometer"
         source: "config/ConfigModes.qml"

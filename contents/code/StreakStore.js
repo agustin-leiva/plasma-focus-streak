@@ -282,3 +282,159 @@ function generateSampleHistory() {
     }
     return sample;
 }
+
+function normalizeDayKey(rawDay) {
+    var s = String(rawDay || "").trim();
+    var match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+    if (!match) {
+        return dateToKey(new Date());
+    }
+    var y = parseInt(match[1], 10);
+    var m = parseInt(match[2], 10);
+    var d = parseInt(match[3], 10);
+    var dt = new Date(y, m - 1, d, 12, 0, 0, 0);
+    if (isNaN(dt.getTime())) {
+        return dateToKey(new Date());
+    }
+    return dateToKey(dt);
+}
+
+function dayKeyToTimestamp(dayKey, fallbackTs) {
+    var clean = normalizeDayKey(dayKey);
+    var parts = clean.split("-");
+    var base = fallbackTs ? new Date(fallbackTs) : new Date();
+    var dt = new Date(
+        parseInt(parts[0], 10),
+        parseInt(parts[1], 10) - 1,
+        parseInt(parts[2], 10),
+        base.getHours(),
+        base.getMinutes(),
+        base.getSeconds(),
+        0
+    );
+    return dt.getTime();
+}
+
+function shiftDayKey(dayKey, deltaDays) {
+    var clean = normalizeDayKey(dayKey);
+    var parts = clean.split("-");
+    var dt = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 12, 0, 0, 0);
+    dt.setDate(dt.getDate() + (deltaDays || 0));
+    return dateToKey(dt);
+}
+
+function recalculateRecordsFromHistory(history, rulesConfig) {
+    var maxSw = 0;
+    for (var i = 0; i < history.length; i++) {
+        var it = history[i];
+        if (it && it.mode === "stopwatch" && (it.sec || 0) > maxSw) {
+            maxSw = it.sec;
+        }
+    }
+    var zeroRec = {
+        stopwatchMaxSec: maxSw,
+        bestStreakTimer: 0,
+        bestStreakPomodoro: 0,
+        bestStreakStopwatch: 0,
+        bestStreakAll: 0
+    };
+    zeroRec.bestStreakAll = computeModeStats(history, null, "all", rulesConfig).bestStreak;
+    zeroRec.bestStreakTimer = computeModeStats(history, null, "timer", rulesConfig).bestStreak;
+    zeroRec.bestStreakPomodoro = computeModeStats(history, null, "pomodoro", rulesConfig).bestStreak;
+    zeroRec.bestStreakStopwatch = computeModeStats(history, null, "stopwatch", rulesConfig).bestStreak;
+    return zeroRec;
+}
+
+function buildHistoryList(history, modeFilter, sortMode) {
+    var list = [];
+    var arr = Array.isArray(history) ? history : [];
+    for (var i = 0; i < arr.length; i++) {
+        var item = arr[i];
+        if (!item || !item.day || !item.sec) continue;
+        if (modeFilter && modeFilter !== "all" && item.mode !== modeFilter) continue;
+        list.push({
+            origIndex: i,
+            ts: item.ts || 0,
+            day: item.day,
+            mode: item.mode || "timer",
+            sec: item.sec
+        });
+    }
+
+    var sm = sortMode || "date_desc";
+    list.sort(function(a, b) {
+        if (sm === "date_asc") {
+            if (a.day !== b.day) return a.day < b.day ? -1 : 1;
+            return a.ts - b.ts;
+        }
+        if (sm === "dur_desc") {
+            if (b.sec !== a.sec) return b.sec - a.sec;
+            return b.ts - a.ts;
+        }
+        if (sm === "dur_asc") {
+            if (a.sec !== b.sec) return a.sec - b.sec;
+            return b.ts - a.ts;
+        }
+        // Default: date_desc (newest first)
+        if (a.day !== b.day) return a.day > b.day ? -1 : 1;
+        return b.ts - a.ts;
+    });
+
+    return list;
+}
+
+function addManualSession(historyJson, mode, dayKey, durationSec, rulesConfig) {
+    var sec = Math.max(10, Math.floor(durationSec || 0));
+    var history = parseHistory(historyJson);
+    var cleanDay = normalizeDayKey(dayKey);
+    var validMode = (mode === "pomodoro" || mode === "stopwatch") ? mode : "timer";
+    history.push({
+        ts: dayKeyToTimestamp(cleanDay, null),
+        day: cleanDay,
+        mode: validMode,
+        sec: sec
+    });
+    if (history.length > 2500) {
+        history = history.slice(history.length - 2500);
+    }
+    var records = recalculateRecordsFromHistory(history, rulesConfig);
+    return {
+        historyJson: JSON.stringify(history),
+        recordsJson: JSON.stringify(records)
+    };
+}
+
+function updateSessionAt(historyJson, origIndex, newMode, newDayKey, newDurationSec, rulesConfig) {
+    var history = parseHistory(historyJson);
+    if (origIndex < 0 || origIndex >= history.length) {
+        return null;
+    }
+    var prev = history[origIndex] || {};
+    var cleanDay = normalizeDayKey(newDayKey);
+    var validMode = (newMode === "pomodoro" || newMode === "stopwatch") ? newMode : "timer";
+    var sec = Math.max(10, Math.floor(newDurationSec || 0));
+    history[origIndex] = {
+        ts: dayKeyToTimestamp(cleanDay, prev.ts || null),
+        day: cleanDay,
+        mode: validMode,
+        sec: sec
+    };
+    var records = recalculateRecordsFromHistory(history, rulesConfig);
+    return {
+        historyJson: JSON.stringify(history),
+        recordsJson: JSON.stringify(records)
+    };
+}
+
+function deleteSessionAt(historyJson, origIndex, rulesConfig) {
+    var history = parseHistory(historyJson);
+    if (origIndex < 0 || origIndex >= history.length) {
+        return null;
+    }
+    history.splice(origIndex, 1);
+    var records = recalculateRecordsFromHistory(history, rulesConfig);
+    return {
+        historyJson: JSON.stringify(history),
+        recordsJson: JSON.stringify(records)
+    };
+}

@@ -8,21 +8,87 @@ import org.kde.kirigami as Kirigami
 import "../code/TimerEngine.js" as Engine
 import "../code/StreakStore.js" as Store
 
-// Fokus-inspired Hub view reached via the corner Home ("casita") button:
-// Tabs for Timer, Pomodoro, Stopwatch, and Streaks (with daily points & regression forecast).
+// Fokus-inspired Hub view with user-configurable tabs (Timer, Pomodoro, Stopwatch, Streaks, History)
+// and persistent last-opened sub-tabs in both Streaks and History.
 ColumnLayout {
     id: hubRoot
 
     required property var appletRoot
-    property alias activeTab: navBar.currentIndex
-    property string streakModeFilter: "all" // "all" | "timer" | "pomodoro" | "stopwatch"
 
     spacing: Kirigami.Units.smallSpacing
+
+    // Dynamically built list of visible Hub tabs based on user Settings
+    readonly property var visibleHubTabs: {
+        var tabs = [];
+        if (Plasmoid.configuration.hubShowTimer) {
+            tabs.push({ id: "timer", label: appletRoot.t("modeTimer") });
+        }
+        if (Plasmoid.configuration.hubShowPomodoro) {
+            tabs.push({ id: "pomodoro", label: appletRoot.t("modePomodoro") });
+        }
+        if (Plasmoid.configuration.hubShowStopwatch) {
+            tabs.push({ id: "stopwatch", label: appletRoot.t("modeStopwatch") });
+        }
+        if (Plasmoid.configuration.hubShowStreaks) {
+            tabs.push({ id: "streaks", label: appletRoot.t("tabStreaks") });
+        }
+        if (Plasmoid.configuration.hubShowHistory) {
+            tabs.push({ id: "history", label: appletRoot.t("tabHistory") });
+        }
+        if (tabs.length === 0) {
+            tabs.push({ id: "timer", label: appletRoot.t("modeTimer") });
+        }
+        return tabs;
+    }
+
+    readonly property string activeTabId: {
+        var saved = Plasmoid.configuration.lastHubTabId || "timer";
+        for (var i = 0; i < visibleHubTabs.length; i++) {
+            if (visibleHubTabs[i].id === saved) return saved;
+        }
+        return visibleHubTabs[0].id;
+    }
+
+    readonly property int activeTabIndex: {
+        for (var i = 0; i < visibleHubTabs.length; i++) {
+            if (visibleHubTabs[i].id === activeTabId) return i;
+        }
+        return 0;
+    }
+
+    // Dynamically built list of visible Streak sub-filters based on user Settings
+    readonly property var visibleStreakFilters: {
+        var arr = [];
+        if (Plasmoid.configuration.streaksShowAll) {
+            arr.push({ id: "all", label: appletRoot.t("filterAll") });
+        }
+        if (Plasmoid.configuration.streaksShowTimer) {
+            arr.push({ id: "timer", label: appletRoot.t("modeTimer") });
+        }
+        if (Plasmoid.configuration.streaksShowPomodoro) {
+            arr.push({ id: "pomodoro", label: appletRoot.t("modePomodoro") });
+        }
+        if (Plasmoid.configuration.streaksShowStopwatch) {
+            arr.push({ id: "stopwatch", label: appletRoot.t("modeStopwatch") });
+        }
+        if (arr.length === 0) {
+            arr.push({ id: "all", label: appletRoot.t("filterAll") });
+        }
+        return arr;
+    }
+
+    readonly property string activeStreakFilter: {
+        var saved = Plasmoid.configuration.lastStreaksFilter || "all";
+        for (var i = 0; i < visibleStreakFilters.length; i++) {
+            if (visibleStreakFilters[i].id === saved) return saved;
+        }
+        return visibleStreakFilters[0].id;
+    }
 
     readonly property var currentFilterStats: Store.computeModeStats(
         appletRoot.historyArr,
         appletRoot.recordsObj,
-        streakModeFilter,
+        activeStreakFilter,
         appletRoot.streakRulesCfg
     )
 
@@ -30,42 +96,38 @@ ColumnLayout {
     readonly property var pomodoroStats: Store.computeModeStats(appletRoot.historyArr, appletRoot.recordsObj, "pomodoro", appletRoot.streakRulesCfg)
     readonly property var stopwatchStats: Store.computeModeStats(appletRoot.historyArr, appletRoot.recordsObj, "stopwatch", appletRoot.streakRulesCfg)
 
-    // Segmented Mode Navigation Bar
-    RowLayout {
+    // Segmented Mode Navigation Bar (hidden cleanly if user only keeps 1 tab enabled)
+    PlasmaComponents.TabBar {
+        id: navBar
         Layout.fillWidth: true
-        spacing: 4
+        visible: hubRoot.visibleHubTabs.length > 1
+        currentIndex: hubRoot.activeTabIndex
 
-        PlasmaComponents.TabBar {
-            id: navBar
-            Layout.fillWidth: true
-            currentIndex: hubRoot.appletRoot.activeHubTab
-            onCurrentIndexChanged: hubRoot.appletRoot.activeHubTab = currentIndex
+        Repeater {
+            model: hubRoot.visibleHubTabs
 
-            PlasmaComponents.TabButton {
-                text: hubRoot.appletRoot.t("modeTimer")
-            }
-            PlasmaComponents.TabButton {
-                text: hubRoot.appletRoot.t("modePomodoro")
-            }
-            PlasmaComponents.TabButton {
-                text: hubRoot.appletRoot.t("modeStopwatch")
-            }
-            PlasmaComponents.TabButton {
-                text: hubRoot.appletRoot.t("tabStreaks")
+            delegate: PlasmaComponents.TabButton {
+                required property var modelData
+                text: modelData.label
+                width: Math.max(implicitWidth, Math.floor(navBar.width / Math.max(1, hubRoot.visibleHubTabs.length)))
+                font.pixelSize: hubRoot.visibleHubTabs.length >= 5
+                    ? Kirigami.Theme.smallFont.pixelSize
+                    : Kirigami.Theme.defaultFont.pixelSize
+                onClicked: Plasmoid.configuration.lastHubTabId = modelData.id
             }
         }
     }
 
-    StackLayout {
+    Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        currentIndex: hubRoot.activeTab
 
-        // ==================== TAB 0: TIMER ====================
+        // ==================== TAB: TIMER ====================
         ColumnLayout {
+            anchors.fill: parent
+            visible: hubRoot.activeTabId === "timer"
             spacing: Kirigami.Units.smallSpacing
 
-            // Mode streak summary banner
             Rectangle {
                 Layout.fillWidth: true
                 height: 30
@@ -91,7 +153,6 @@ ColumnLayout {
                 }
             }
 
-            // Presets grid
             QQC2.ScrollView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -159,7 +220,6 @@ ColumnLayout {
                 }
             }
 
-            // Custom Timer quick start & add preset
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
@@ -204,8 +264,10 @@ ColumnLayout {
             }
         }
 
-        // ==================== TAB 1: POMODORO ====================
+        // ==================== TAB: POMODORO ====================
         ColumnLayout {
+            anchors.fill: parent
+            visible: hubRoot.activeTabId === "pomodoro"
             spacing: Kirigami.Units.smallSpacing
 
             Rectangle {
@@ -300,7 +362,6 @@ ColumnLayout {
                 }
             }
 
-            // Custom Focus | Break quick start & add preset
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 4
@@ -345,8 +406,10 @@ ColumnLayout {
             }
         }
 
-        // ==================== TAB 2: STOPWATCH ====================
+        // ==================== TAB: STOPWATCH ====================
         ColumnLayout {
+            anchors.fill: parent
+            visible: hubRoot.activeTabId === "stopwatch"
             spacing: Kirigami.Units.smallSpacing
 
             Rectangle {
@@ -376,7 +439,6 @@ ColumnLayout {
                 }
             }
 
-            // Quick Stopwatch Rules & Target Preview Card
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -447,31 +509,29 @@ ColumnLayout {
             }
         }
 
-        // ==================== TAB 3: STREAKS & FORECAST ====================
+        // ==================== TAB: STREAKS & FORECAST ====================
         ColumnLayout {
+            anchors.fill: parent
+            visible: hubRoot.activeTabId === "streaks"
             spacing: 6
 
-            // Filter by Mode (distinct streak rule per mode!)
+            // Sub-filter pills (remembers last opened filter!)
             RowLayout {
                 Layout.fillWidth: true
+                visible: hubRoot.visibleStreakFilters.length > 1
                 spacing: 4
 
                 Repeater {
-                    model: [
-                        { id: "all", label: hubRoot.appletRoot.t("filterAll") },
-                        { id: "timer", label: hubRoot.appletRoot.t("modeTimer") },
-                        { id: "pomodoro", label: hubRoot.appletRoot.t("modePomodoro") },
-                        { id: "stopwatch", label: hubRoot.appletRoot.t("modeStopwatch") }
-                    ]
+                    model: hubRoot.visibleStreakFilters
 
                     delegate: PlasmaComponents.ToolButton {
                         required property var modelData
                         Layout.fillWidth: true
                         checkable: true
-                        checked: hubRoot.streakModeFilter === modelData.id
+                        checked: hubRoot.activeStreakFilter === modelData.id
                         text: modelData.label
                         font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                        onClicked: hubRoot.streakModeFilter = modelData.id
+                        onClicked: Plasmoid.configuration.lastStreaksFilter = modelData.id
                     }
                 }
             }
@@ -587,7 +647,7 @@ ColumnLayout {
 
                 readonly property var seriesObj: Store.buildDailySeries(
                     hubRoot.appletRoot.historyArr,
-                    hubRoot.streakModeFilter,
+                    hubRoot.activeStreakFilter,
                     Plasmoid.configuration.chartWindowDays || 14,
                     Plasmoid.configuration.chartMetric || "minutes",
                     hubRoot.appletRoot.streakRulesCfg
@@ -600,7 +660,6 @@ ColumnLayout {
                 unitSuffix: (Plasmoid.configuration.chartMetric === "sessions") ? "ses" : "min"
             }
 
-            // Forecast projection summary line
             PlasmaComponents.Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
@@ -622,6 +681,13 @@ ColumnLayout {
                     );
                 }
             }
+        }
+
+        // ==================== TAB: HISTORY ====================
+        HistoryView {
+            anchors.fill: parent
+            visible: hubRoot.activeTabId === "history"
+            appletRoot: hubRoot.appletRoot
         }
     }
 }
