@@ -23,6 +23,14 @@ PlasmaExtras.Representation {
 
     property bool readyForResizeSave: false
     property bool switchingView: false
+    property string pinToastIconName: "window-pin"
+
+    function togglePinWithFeedback() {
+        var nextPinned = !appletRoot.pinned;
+        appletRoot.pinned = nextPinned;
+        pinToastIconName = nextPinned ? "window-pin" : "window-unpin";
+        pinToastAnim.restart();
+    }
 
     readonly property int minimalPresetW: {
         var p = Plasmoid.configuration.minimalSizePreset || Plasmoid.configuration.popupSizePreset || "normal";
@@ -174,6 +182,58 @@ PlasmaExtras.Representation {
             Plasmoid.configuration.minimalSizePreset = next;
         }
         Qt.callLater(applyTargetWindowSize);
+    }
+
+    // Double-click anywhere on non-button window area to Pin / Unpin with momentary icon feedback
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton
+        hoverEnabled: false
+        z: 0
+        onDoubleClicked: {
+            fullRoot.togglePinWithFeedback();
+        }
+    }
+
+    // Momentary Pin / Unpin icon badge (triggered ONLY when pinning/unpinning via double-click)
+    Rectangle {
+        id: pinToastBadge
+        readonly property int badgeDim: Math.max(22, Math.min(52, Math.round(Math.min(fullRoot.width, fullRoot.height) * 0.65)))
+        width: badgeDim
+        height: badgeDim
+        radius: Math.round(badgeDim / 2)
+        anchors.centerIn: parent
+        z: 50
+        opacity: 0
+        visible: opacity > 0.01
+        scale: 0.85
+        color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.88)
+        border.width: 1
+        border.color: Qt.alpha(
+            fullRoot.appletRoot.pinned ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor,
+            0.45
+        )
+
+        Kirigami.Icon {
+            anchors.centerIn: parent
+            width: Math.round(parent.width * 0.58)
+            height: width
+            source: fullRoot.pinToastIconName
+        }
+
+        SequentialAnimation {
+            id: pinToastAnim
+
+            ParallelAnimation {
+                NumberAnimation { target: pinToastBadge; property: "opacity"; from: 0.0; to: 0.96; duration: 110; easing.type: Easing.OutCubic }
+                NumberAnimation { target: pinToastBadge; property: "scale"; from: 0.80; to: 1.0; duration: 130; easing.type: Easing.OutBack }
+            }
+            PauseAnimation { duration: 520 }
+            ParallelAnimation {
+                NumberAnimation { target: pinToastBadge; property: "opacity"; to: 0.0; duration: 220; easing.type: Easing.InQuad }
+                NumberAnimation { target: pinToastBadge; property: "scale"; to: 0.88; duration: 220; easing.type: Easing.InQuad }
+            }
+        }
     }
 
     // Right-click handler inside the popup/window (intercepts press so Plasma does not show the bar's context menu,

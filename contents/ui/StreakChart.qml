@@ -255,6 +255,7 @@ Item {
 
         MouseArea {
             anchors.fill: parent
+            acceptedButtons: Qt.NoButton
             hoverEnabled: true
             onPositionChanged: function(mouse) {
                 var hist = chartRoot.historyPoints || [];
