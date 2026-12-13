@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+                          http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="language" type="String">
+      <default>auto</default>
+    </entry>
+    <entry name="iconClickAction" type="String">
+      <default>toggle</default>
+    </entry>
+    <entry name="textClickAction" type="String">
+      <default>popup</default>
+    </entry>
+    <entry name="showPanelProgressBar" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="showClockAnimation" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="popupSizePreset" type="String">
+      <default>normal</default>
+    </entry>
+    <entry name="customPopupWidth" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="customPopupHeight" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="playSoundOnFinish" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="soundPath" type="String">
+      <default>/usr/share/sounds/freedesktop/stereo/complete.oga</default>
+    </entry>
+    <entry name="sendNotifications" type="Bool">
+      <default>true</default>
+    </entry>
+  </group>
+
+  <group name="Modes">
+    <entry name="defaultMode" type="String">
+      <default>timer</default>
+    </entry>
+    <entry name="lastTimerSeconds" type="Int">
+      <default>1500</default>
+    </entry>
+    <entry name="lastPomodoroFocusMinutes" type="Int">
+      <default>30</default>
+    </entry>
+    <entry name="lastPomodoroBreakMinutes" type="Int">
+      <default>5</default>
+    </entry>
+    <entry name="pomodoroLongBreakMinutes" type="Int">
+      <default>15</default>
+    </entry>
+    <entry name="pomodoroCyclesBeforeLong" type="Int">
+      <default>4</default>
+    </entry>
+    <entry name="stopwatchAllowPause" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="stopwatchProgressTarget" type="String">
+      <default>record</default>
+    </entry>
+    <entry name="stopwatchGoalMinutes" type="Int">
+      <default>30</default>
+    </entry>
+    <entry name="breakMode" type="String">
+      <default>proportional</default>
+    </entry>
+    <entry name="flowRatio" type="Int">
+      <default>5</default>
+    </entry>
+    <entry name="fixedBreakMinutes" type="Int">
+      <default>5</default>
+    </entry>
+    <entry name="autoStartBreak" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="timerPresetsJson" type="String">
+      <default>[900,1500,2700,3600]</default>
+    </entry>
+    <entry name="pomodoroPresetsJson" type="String">
+      <default>[{"focus":25,"brk":5},{"focus":30,"brk":5},{"focus":50,"brk":10},{"focus":90,"brk":20}]</default>
+    </entry>
+  </group>
+
+  <group name="Streaks">
+    <entry name="timerStreakRule" type="String">
+      <default>minutes</default>
+    </entry>
+    <entry name="timerStreakMinMinutes" type="Int">
+      <default>20</default>
+    </entry>
+    <entry name="timerStreakMinSessions" type="Int">
+      <default>1</default>
+    </entry>
+    <entry name="pomodoroStreakRule" type="String">
+      <default>cycles</default>
+    </entry>
+    <entry name="pomodoroStreakMinCycles" type="Int">
+      <default>2</default>
+    </entry>
+    <entry name="pomodoroStreakMinMinutes" type="Int">
+      <default>25</default>
+    </entry>
+    <entry name="stopwatchStreakRule" type="String">
+      <default>extended</default>
+    </entry>
+    <entry name="stopwatchStreakMinMinutes" type="Int">
+      <default>25</default>
+    </entry>
+    <entry name="stopwatchStreakExtendedMin" type="Int">
+      <default>40</default>
+    </entry>
+    <entry name="chartWindowDays" type="Int">
+      <default>14</default>
+    </entry>
+    <entry name="chartProjectionDays" type="Int">
+      <default>5</default>
+    </entry>
+    <entry name="chartFitMode" type="String">
+      <default>linear</default>
+    </entry>
+    <entry name="chartMetric" type="String">
+      <default>minutes</default>
+    </entry>
+  </group>
+
+  <group name="Persistence">
+    <entry name="sessionsHistoryJson" type="String">
+      <default>[]</default>
+    </entry>
+    <entry name="recordsJson" type="String">
+      <default>{"stopwatchMaxSec":0,"bestStreakTimer":0,"bestStreakPomodoro":0,"bestStreakStopwatch":0,"bestStreakAll":0}</default>
+    </entry>
+    <entry name="runtimeStateJson" type="String">
+      <default></default>
+    </entry>
+  </group>
+</kcfg>
