@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+                          http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="language" type="String">
+      <default>auto</default>
+    </entry>
+    <entry name="iconClickAction" type="String">
+      <default>toggle</default>
+    </entry>
+    <entry name="textClickAction" type="String">
+      <default>popup</default>
+    </entry>
+    <entry name="showPanelProgressBar" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="hidePanelTimeWhenPinned" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="hidePanelBarWhenPinned" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="showClockAnimation" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="popupSizePreset" type="String">
+      <default>normal</default>
+    </entry>
+    <entry name="minimalSizePreset" type="String">
+      <default>normal</default>
+    </entry>
+    <entry name="minimalWidth" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="minimalHeight" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="hubSizePreset" type="String">
+      <default>normal</default>
+    </entry>
+    <entry name="hubWidth" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="hubHeight" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="keepTimeOnShrink" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="keepProgressBarOnShrink" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="keepButtonsOnShrink" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="keepToolbarOnShrink" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="keepBadgeOnShrink" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="keepRingOnShrink" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="windowProgressBarWidthPercent" type="Int">
+      <default>88</default>
+    </entry>
+    <entry name="windowProgressBarThickness" type="Int">
+      <default>6</default>
+    </entry>
+    <entry name="windowEdgeMargin" type="Int">
+      <default>6</default>
+    </entry>
+    <entry name="windowTimeBarSpacing" type="Int">
+      <default>6</default>
+    </entry>
+    <entry name="playSoundOnFinish" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="soundPath" type="String">
+      <default>/usr/share/sounds/freedesktop/stereo/complete.oga</default>
+    </entry>
+    <entry name="sendNotifications" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="registerAppLauncher" type="Bool">
+      <default>false</default>
+    </entry>
+  </group>
+
+  <group name="Modes">
+    <entry name="defaultMode" type="String">
+      <default>timer</default>
+    </entry>
+    <entry name="lastTimerSeconds" type="Int">
+      <default>1500</default>
+    </entry>
+    <entry name="lastPomodoroFocusMinutes" type="Int">
+      <default>30</default>
+    </entry>
+    <entry name="lastPomodoroBreakMinutes" type="Int">
+      <default>5</default>
+    </entry>
+    <entry name="pomodoroLongBreakMinutes" type="Int">
+      <default>15</default>
+    </entry>
+    <entry name="pomodoroCyclesBeforeLong" type="Int">
+      <default>4</default>
+    </entry>
+    <entry name="stopwatchAllowPause" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="stopwatchProgressTarget" type="String">
+      <default>record</default>
+    </entry>
+    <entry name="stopwatchGoalMinutes" type="Int">
+      <default>30</default>
+    </entry>
+    <entry name="breakMode" type="String">
+      <default>proportional</default>
+    </entry>
+    <entry name="flowRatio" type="Int">
+      <default>5</default>
+    </entry>
+    <entry name="fixedBreakMinutes" type="Int">
+      <default>5</default>
+    </entry>
+    <entry name="autoStartBreak" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="timerPresetsJson" type="String">
+      <default>[900,1500,2700,3600]</default>
+    </entry>
+    <entry name="pomodoroPresetsJson" type="String">
+      <default>[{"focus":25,"brk":5},{"focus":30,"brk":5},{"focus":50,"brk":10},{"focus":90,"brk":20}]</default>
+    </entry>
+  </group>
+
+  <group name="Streaks">
+    <entry name="timerStreakRule" type="String">
+      <default>minutes</default>
+    </entry>
+    <entry name="timerStreakMinMinutes" type="Int">
+      <default>20</default>
+    </entry>
+    <entry name="timerStreakMinSessions" type="Int">
+      <default>1</default>
+    </entry>
+    <entry name="pomodoroStreakRule" type="String">
+      <default>cycles</default>
+    </entry>
+    <entry name="pomodoroStreakMinCycles" type="Int">
+      <default>2</default>
+    </entry>
+    <entry name="pomodoroStreakMinMinutes" type="Int">
+      <default>25</default>
+    </entry>
+    <entry name="stopwatchStreakRule" type="String">
+      <default>extended</default>
+    </entry>
+    <entry name="stopwatchStreakMinMinutes" type="Int">
+      <default>25</default>
+    </entry>
+    <entry name="stopwatchStreakExtendedMin" type="Int">
+      <default>40</default>
+    </entry>
+    <entry name="chartWindowDays" type="Int">
+      <default>14</default>
+    </entry>
+    <entry name="chartProjectionDays" type="Int">
+      <default>5</default>
+    </entry>
+    <entry name="chartFitMode" type="String">
+      <default>linear</default>
+    </entry>
+    <entry name="chartMetric" type="String">
+      <default>minutes</default>
+    </entry>
+    <entry name="hubShowTimer" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="hubShowPomodoro" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="hubShowStopwatch" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="hubShowStreaks" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="hubShowHistory" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="streaksShowAll" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="streaksShowTimer" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="streaksShowPomodoro" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="streaksShowStopwatch" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="historyShowAll" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="historyShowTimer" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="historyShowPomodoro" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="historyShowStopwatch" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="lastHubTabId" type="String">
+      <default>timer</default>
+    </entry>
+    <entry name="lastStreaksFilter" type="String">
+      <default>all</default>
+    </entry>
+    <entry name="lastHistoryFilter" type="String">
+      <default>all</default>
+    </entry>
+    <entry name="lastHistorySort" type="String">
+      <default>date_desc</default>
+    </entry>
+  </group>
+
+  <group name="Persistence">
+    <entry name="sessionsHistoryJson" type="String">
+      <default>[]</default>
+    </entry>
+    <entry name="recordsJson" type="String">
+      <default>{"stopwatchMaxSec":0,"bestStreakTimer":0,"bestStreakPomodoro":0,"bestStreakStopwatch":0,"bestStreakAll":0}</default>
+    </entry>
+    <entry name="runtimeStateJson" type="String">
+      <default></default>
+    </entry>
+  </group>
+</kcfg>
