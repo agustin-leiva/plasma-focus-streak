@@ -52,7 +52,7 @@
 Right-click your Plasma Panel → **Add or Manage Widgets** → **Get New Widgets** → search **Focus Timer & Streaks**.
 
 ### From GitHub Releases (`.plasmoid`)
-Download `focus-timer-streaks-1.0.0.plasmoid` from the [Releases](https://github.com/agustin-arg/plasma-focus-streak/releases) page and install with:
+Download `focus-timer-streaks-1.0.0.plasmoid` from the [Releases](https://github.com/agustin-leiva/plasma-focus-streak/releases) page and install with:
 
 ```bash
 kpackagetool6 -t Plasma/Applet -i focus-timer-streaks-1.0.0.plasmoid

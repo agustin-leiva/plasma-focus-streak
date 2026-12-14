@@ -6,7 +6,7 @@
                 "Name": "Agustín Leiva"
             }
         ],
-        "BugReportUrl": "https://github.com/agustin-arg/plasma-focus-streak/issues",
+        "BugReportUrl": "https://github.com/agustin-leiva/plasma-focus-streak/issues",
         "Category": "Date and Time",
         "Description": "Combine countdown timer, Pomodoro cycles, and open-ended stopwatch with streak tracking and regression forecasts",
         "Description[es]": "Combina temporizador, ciclos Pomodoro y cronómetro libre con registro de rachas y proyección de estudio",
@@ -17,7 +17,7 @@
         "Name": "Focus Timer & Streaks",
         "Name[es]": "Focus Timer & Streaks",
         "Version": "1.0.0",
-        "Website": "https://github.com/agustin-arg/plasma-focus-streak"
+        "Website": "https://github.com/agustin-leiva/plasma-focus-streak"
     },
     "KPackageStructure": "Plasma/Applet",
     "X-Plasma-API-Minimum-Version": "6.0"
