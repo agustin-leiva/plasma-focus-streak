@@ -211,6 +211,7 @@ var STRINGS = {
         // Categories, Stats, Save Policies, Per-Session Chart & Clean Settings
         uncategorized: "Unspecified",
         allCategories: "All",
+        noCategoryPresets: "No presets in this category",
         categoryMenu: "Category: %1",
         categoryLabel: "Category",
         newCategoryPlaceholder: "New category name...",
@@ -488,6 +489,7 @@ var STRINGS = {
         // Categories, Stats, Save Policies, Per-Session Chart & Clean Settings
         uncategorized: "Sin especificar",
         allCategories: "Todas",
+        noCategoryPresets: "Sin tiempos en esta categoría",
         categoryMenu: "Categoría: %1",
         categoryLabel: "Categoría",
         newCategoryPlaceholder: "Nueva categoría...",

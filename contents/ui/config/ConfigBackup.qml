@@ -85,6 +85,9 @@ KCMUtils.SimpleKCM {
     property string cfg_countdownSavePolicy: "all"
     property int cfg_countdownMinSaveMinutes: 5
     property string cfg_activeCategoryId: ""
+    property string cfg_timerCategoryId: ""
+    property string cfg_pomodoroCategoryId: ""
+    property string cfg_stopwatchCategoryId: ""
     property string cfg_categoriesJson: "[]"
 
     property string cfg_timerPresetsJson: "[900,1500,2700,3600]"

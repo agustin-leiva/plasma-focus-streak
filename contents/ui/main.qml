@@ -36,22 +36,37 @@ PlasmoidItem {
     property bool showHubView: false
     property int activeHubTab: 0
     property bool pinned: false
+    property bool contextMenuOpen: false
     property Item compactVisualRef: null
-    hideOnWindowDeactivate: !pinned
+    hideOnWindowDeactivate: !pinned && !contextMenuOpen
 
     // Parsed configuration & category helpers
     readonly property string lang: Plasmoid.configuration.language || "auto"
     readonly property var globalTimerPresets: Engine.parseTimerPresets(Plasmoid.configuration.timerPresetsJson)
     readonly property var globalPomodoroPresets: Engine.parsePomodoroPresets(Plasmoid.configuration.pomodoroPresetsJson)
     readonly property var categoriesList: Store.parseCategories(Plasmoid.configuration.categoriesJson)
-    readonly property string activeCatId: Store.findCategory(categoriesList, Plasmoid.configuration.activeCategoryId)
-        ? Plasmoid.configuration.activeCategoryId
+    readonly property string timerCatId: Store.findCategory(categoriesList, Plasmoid.configuration.timerCategoryId)
+        ? Plasmoid.configuration.timerCategoryId
         : ""
+    readonly property string pomodoroCatId: Store.findCategory(categoriesList, Plasmoid.configuration.pomodoroCategoryId)
+        ? Plasmoid.configuration.pomodoroCategoryId
+        : ""
+    readonly property string stopwatchCatId: Store.findCategory(categoriesList, Plasmoid.configuration.stopwatchCategoryId)
+        ? Plasmoid.configuration.stopwatchCategoryId
+        : ""
+
+    readonly property string timerCatName: Store.getCategoryName(categoriesList, timerCatId, t("uncategorized"))
+    readonly property string pomodoroCatName: Store.getCategoryName(categoriesList, pomodoroCatId, t("uncategorized"))
+    readonly property string stopwatchCatName: Store.getCategoryName(categoriesList, stopwatchCatId, t("uncategorized"))
+
+    readonly property string activeCatId: currentMode === "timer"
+        ? timerCatId
+        : (currentMode === "pomodoro" ? pomodoroCatId : stopwatchCatId)
     readonly property string activeCatName: Store.getCategoryName(categoriesList, activeCatId, t("uncategorized"))
 
-    // Effective presets automatically adapt to the selected category (falling back to global presets when Unspecified)
-    readonly property var timerPresets: Store.getEffectiveTimerPresets(categoriesList, activeCatId, globalTimerPresets)
-    readonly property var pomodoroPresets: Store.getEffectivePomodoroPresets(categoriesList, activeCatId, globalPomodoroPresets)
+    // Effective presets show ONLY the presets configured for that mode's selected category (or global presets when Unspecified)
+    readonly property var timerPresets: Store.getEffectiveTimerPresets(categoriesList, timerCatId, globalTimerPresets)
+    readonly property var pomodoroPresets: Store.getEffectivePomodoroPresets(categoriesList, pomodoroCatId, globalPomodoroPresets)
 
     readonly property var recordsObj: Store.parseRecords(Plasmoid.configuration.recordsJson)
     readonly property var historyArr: Store.parseHistory(Plasmoid.configuration.sessionsHistoryJson)
@@ -82,10 +97,10 @@ PlasmoidItem {
         return true;
     }
 
-    // Active category record (if a category is selected) or global record (when Unspecified)
+    // Active Stopwatch category record (if a category is selected) or global record (when Unspecified)
     readonly property int activeStopwatchRecordSec: {
-        if (activeCatId !== "") {
-            return Store.getMaxSessionSec(historyArr, "stopwatch", activeCatId, categoriesList);
+        if (stopwatchCatId !== "") {
+            return Store.getMaxSessionSec(historyArr, "stopwatch", stopwatchCatId, categoriesList);
         }
         var histMax = Store.getMaxSessionSec(historyArr, "stopwatch", "__all__", categoriesList);
         return Math.max(histMax, recordsObj.stopwatchMaxSec || 0);
@@ -148,8 +163,20 @@ PlasmoidItem {
         return I18n.tr(key, lang, a1, a2, a3);
     }
 
+    function selectModeCategory(mode, catId) {
+        var next = catId || "";
+        if (mode === "timer") {
+            Plasmoid.configuration.timerCategoryId = next;
+        } else if (mode === "pomodoro") {
+            Plasmoid.configuration.pomodoroCategoryId = next;
+        } else {
+            Plasmoid.configuration.stopwatchCategoryId = next;
+        }
+        Plasmoid.configuration.activeCategoryId = next;
+    }
+
     function selectCategory(catId) {
-        Plasmoid.configuration.activeCategoryId = catId || "";
+        selectModeCategory(currentMode, catId);
     }
 
     function jumpToCategoryHistory(catId, modeFilter) {
@@ -204,49 +231,65 @@ PlasmoidItem {
         id: soundPlayer
     }
 
-    // Native Plasma submenu popup for selecting Categories from the panel bar right-click menu
-    PlasmaExtras.Menu {
-        id: panelCategorySubmenu
-        visualParent: root.compactVisualRef
-        placement: PlasmaExtras.Menu.BottomPosedLeftAlignedPopup
+    // Reusable native QMenu submenu attached directly to a PlasmaCore.Action (exact row-height cascade like KDE Digital Clock)
+    component NativeCategorySubmenu: Item {
+        id: subBind
+        required property string targetMode
+        required property string selectedCatId
+        required property PlasmaCore.Action hostAction
+        visible: false
 
-        PlasmaExtras.MenuItem {
-            text: root.t("uncategorized")
-            checkable: true
-            checked: root.activeCatId === ""
-            onClicked: root.selectCategory("")
+        PlasmaExtras.Menu {
+            id: nativeMenu
+            visualParent: subBind.hostAction
+
+            PlasmaExtras.MenuItem {
+                text: root.t("uncategorized")
+                checkable: true
+                checked: subBind.selectedCatId === ""
+                onClicked: root.selectModeCategory(subBind.targetMode, "")
+            }
+
+            PlasmaExtras.MenuItem {
+                separator: true
+                visible: root.categoriesList.length > 0
+            }
         }
 
-        PlasmaExtras.MenuItem {
-            separator: true
-            visible: root.categoriesList.length > 0
+        Instantiator {
+            model: root.categoriesList
+            delegate: PlasmaExtras.MenuItem {
+                required property var modelData
+                text: modelData.name
+                checkable: true
+                checked: subBind.selectedCatId === modelData.id
+                onClicked: root.selectModeCategory(subBind.targetMode, modelData.id)
+            }
+            onObjectAdded: function(index, object) {
+                nativeMenu.addMenuItem(object);
+            }
+            onObjectRemoved: function(index, object) {
+                nativeMenu.removeMenuItem(object);
+            }
         }
     }
 
-    Instantiator {
-        model: root.categoriesList
-        delegate: PlasmaExtras.MenuItem {
-            required property var modelData
-            text: modelData.name
-            checkable: true
-            checked: root.activeCatId === modelData.id
-            onClicked: root.selectCategory(modelData.id)
-        }
-        onObjectAdded: function(index, object) {
-            panelCategorySubmenu.addMenuItem(object);
-        }
-        onObjectRemoved: function(index, object) {
-            panelCategorySubmenu.removeMenuItem(object);
-        }
+    NativeCategorySubmenu {
+        targetMode: "stopwatch"
+        selectedCatId: root.stopwatchCatId
+        hostAction: panelSwCatAction
     }
 
-    Timer {
-        id: catActionHoverTimer
-        interval: 230
-        repeat: false
-        onTriggered: {
-            panelCategorySubmenu.openRelative();
-        }
+    NativeCategorySubmenu {
+        targetMode: "timer"
+        selectedCatId: root.timerCatId
+        hostAction: panelTimerCatAction
+    }
+
+    NativeCategorySubmenu {
+        targetMode: "pomodoro"
+        selectedCatId: root.pomodoroCatId
+        hostAction: panelPomoCatAction
     }
 
     P5Support.DataSource {
@@ -782,129 +825,186 @@ PlasmoidItem {
             icon.name: root.running
                 ? (root.canPauseCurrent ? "media-playback-pause" : "media-playback-stop")
                 : "media-playback-start"
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.togglePlayPauseOrStop()
         },
         PlasmaCore.Action {
             text: root.inBreakPhase ? root.t("skipBreak") : root.t("stopAndSave")
             icon.name: root.inBreakPhase ? "media-skip-forward" : "document-save"
             visible: (root.running || root.paused) && (root.canPauseCurrent || root.inBreakPhase)
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.inBreakPhase ? root.dismissBreak() : root.stopAndSaveSession()
         },
         PlasmaCore.Action {
             text: root.t("reset")
             icon.name: "edit-reset"
             visible: root.running || root.paused || root.currentElapsedSec > 0
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.resetSessionWithoutSaving()
         },
         PlasmaCore.Action {
             isSeparator: true
         },
-        // Direct Stopwatch launch
+        // Stopwatch + indented Break + native Stopwatch Category submenu
         PlasmaCore.Action {
             text: root.t("ctxStartStopwatch")
             icon.name: "chronometer"
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.startStopwatch()
         },
         PlasmaCore.Action {
             text: root.stopwatchMenuBreakText
             visible: root.stopwatchBreakEnabled
             enabled: root.stopwatchMenuBreakSec > 0
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.triggerStopwatchMenuBreak()
         },
-        // Category selector right below Stopwatch (opens submenu on hover or click!)
         PlasmaCore.Action {
-            text: root.t("categoryMenu", root.activeCatName) + "  ▸"
-            icon.name: "tag"
-            onHovered: catActionHoverTimer.restart()
-            onTriggered: {
-                catActionHoverTimer.stop();
-                panelCategorySubmenu.openRelative();
-            }
+            id: panelSwCatAction
+            text: "      " + root.t("categoryMenu", root.stopwatchCatName)
         },
         PlasmaCore.Action {
             isSeparator: true
         },
-        // Timer presets for the active category (up to 6 slots)
+        // Timer Category native submenu + Timer presets configured ONLY for that category (up to 12 slots)
+        PlasmaCore.Action {
+            id: panelTimerCatAction
+            text: root.t("modeTimer") + " — " + root.t("categoryMenu", root.timerCatName)
+            icon.name: "tag"
+        },
+        PlasmaCore.Action {
+            text: "      " + root.t("noCategoryPresets")
+            visible: root.timerPresets.length === 0
+            enabled: false
+        },
         PlasmaCore.Action {
             text: root.timerPresetText(0)
             visible: root.timerPresets.length > 0
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.startTimerPreset(root.timerPresets[0])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(1)
             visible: root.timerPresets.length > 1
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.startTimerPreset(root.timerPresets[1])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(2)
             visible: root.timerPresets.length > 2
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.startTimerPreset(root.timerPresets[2])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(3)
             visible: root.timerPresets.length > 3
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.startTimerPreset(root.timerPresets[3])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(4)
             visible: root.timerPresets.length > 4
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.startTimerPreset(root.timerPresets[4])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(5)
             visible: root.timerPresets.length > 5
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.startTimerPreset(root.timerPresets[5])
+        },
+        PlasmaCore.Action {
+            text: root.timerPresetText(6)
+            visible: root.timerPresets.length > 6
+            onTriggered: root.startTimerPreset(root.timerPresets[6])
+        },
+        PlasmaCore.Action {
+            text: root.timerPresetText(7)
+            visible: root.timerPresets.length > 7
+            onTriggered: root.startTimerPreset(root.timerPresets[7])
+        },
+        PlasmaCore.Action {
+            text: root.timerPresetText(8)
+            visible: root.timerPresets.length > 8
+            onTriggered: root.startTimerPreset(root.timerPresets[8])
+        },
+        PlasmaCore.Action {
+            text: root.timerPresetText(9)
+            visible: root.timerPresets.length > 9
+            onTriggered: root.startTimerPreset(root.timerPresets[9])
+        },
+        PlasmaCore.Action {
+            text: root.timerPresetText(10)
+            visible: root.timerPresets.length > 10
+            onTriggered: root.startTimerPreset(root.timerPresets[10])
+        },
+        PlasmaCore.Action {
+            text: root.timerPresetText(11)
+            visible: root.timerPresets.length > 11
+            onTriggered: root.startTimerPreset(root.timerPresets[11])
         },
         PlasmaCore.Action {
             isSeparator: true
         },
-        // Pomodoro presets for the active category (up to 6 slots)
+        // Pomodoro Category native submenu + Pomodoro presets configured ONLY for that category (up to 12 slots)
+        PlasmaCore.Action {
+            id: panelPomoCatAction
+            text: root.t("modePomodoro") + " — " + root.t("categoryMenu", root.pomodoroCatName)
+            icon.name: "tag"
+        },
+        PlasmaCore.Action {
+            text: "      " + root.t("noCategoryPresets")
+            visible: root.pomodoroPresets.length === 0
+            enabled: false
+        },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(0)
             visible: root.pomodoroPresets.length > 0
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[0].focus, root.pomodoroPresets[0].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(1)
             visible: root.pomodoroPresets.length > 1
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[1].focus, root.pomodoroPresets[1].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(2)
             visible: root.pomodoroPresets.length > 2
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[2].focus, root.pomodoroPresets[2].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(3)
             visible: root.pomodoroPresets.length > 3
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[3].focus, root.pomodoroPresets[3].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(4)
             visible: root.pomodoroPresets.length > 4
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[4].focus, root.pomodoroPresets[4].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(5)
             visible: root.pomodoroPresets.length > 5
-            onHovered: catActionHoverTimer.stop()
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[5].focus, root.pomodoroPresets[5].brk)
+        },
+        PlasmaCore.Action {
+            text: root.pomodoroPresetText(6)
+            visible: root.pomodoroPresets.length > 6
+            onTriggered: root.startPomodoroPreset(root.pomodoroPresets[6].focus, root.pomodoroPresets[6].brk)
+        },
+        PlasmaCore.Action {
+            text: root.pomodoroPresetText(7)
+            visible: root.pomodoroPresets.length > 7
+            onTriggered: root.startPomodoroPreset(root.pomodoroPresets[7].focus, root.pomodoroPresets[7].brk)
+        },
+        PlasmaCore.Action {
+            text: root.pomodoroPresetText(8)
+            visible: root.pomodoroPresets.length > 8
+            onTriggered: root.startPomodoroPreset(root.pomodoroPresets[8].focus, root.pomodoroPresets[8].brk)
+        },
+        PlasmaCore.Action {
+            text: root.pomodoroPresetText(9)
+            visible: root.pomodoroPresets.length > 9
+            onTriggered: root.startPomodoroPreset(root.pomodoroPresets[9].focus, root.pomodoroPresets[9].brk)
+        },
+        PlasmaCore.Action {
+            text: root.pomodoroPresetText(10)
+            visible: root.pomodoroPresets.length > 10
+            onTriggered: root.startPomodoroPreset(root.pomodoroPresets[10].focus, root.pomodoroPresets[10].brk)
+        },
+        PlasmaCore.Action {
+            text: root.pomodoroPresetText(11)
+            visible: root.pomodoroPresets.length > 11
+            onTriggered: root.startPomodoroPreset(root.pomodoroPresets[11].focus, root.pomodoroPresets[11].brk)
         }
     ]
 

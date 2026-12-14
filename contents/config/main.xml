@@ -215,6 +215,15 @@
     <entry name="activeCategoryId" type="String">
       <default></default>
     </entry>
+    <entry name="timerCategoryId" type="String">
+      <default></default>
+    </entry>
+    <entry name="pomodoroCategoryId" type="String">
+      <default></default>
+    </entry>
+    <entry name="stopwatchCategoryId" type="String">
+      <default></default>
+    </entry>
     <entry name="categoriesJson" type="String">
       <default>[]</default>
     </entry>

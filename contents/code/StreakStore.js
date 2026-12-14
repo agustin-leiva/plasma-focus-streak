@@ -97,31 +97,33 @@ function matchesCatFilter(item, catFilter, categories) {
 }
 
 function getEffectiveTimerPresets(categories, catId, globalTimerPresets) {
+    if (!catId) return globalTimerPresets;
     var cat = findCategory(categories, catId);
-    if (cat && Array.isArray(cat.timerPresets) && cat.timerPresets.length > 0) {
-        var clean = [];
+    if (!cat) return globalTimerPresets;
+    var clean = [];
+    if (Array.isArray(cat.timerPresets)) {
         for (var i = 0; i < cat.timerPresets.length; i++) {
             var v = parseInt(cat.timerPresets[i], 10);
             if (!isNaN(v) && v >= 30) clean.push(v);
         }
-        if (clean.length > 0) return clean;
     }
-    return globalTimerPresets;
+    return clean;
 }
 
 function getEffectivePomodoroPresets(categories, catId, globalPomodoroPresets) {
+    if (!catId) return globalPomodoroPresets;
     var cat = findCategory(categories, catId);
-    if (cat && Array.isArray(cat.pomodoroPresets) && cat.pomodoroPresets.length > 0) {
-        var clean = [];
+    if (!cat) return globalPomodoroPresets;
+    var clean = [];
+    if (Array.isArray(cat.pomodoroPresets)) {
         for (var i = 0; i < cat.pomodoroPresets.length; i++) {
             var p = cat.pomodoroPresets[i];
             if (p && p.focus > 0 && p.brk > 0) {
                 clean.push({ focus: parseInt(p.focus, 10), brk: parseInt(p.brk, 10) });
             }
         }
-        if (clean.length > 0) return clean;
     }
-    return globalPomodoroPresets;
+    return clean;
 }
 
 function saveCategoryTimerPresets(categoriesJson, catId, newPresetsArr) {
@@ -146,7 +148,7 @@ function saveCategoryPomodoroPresets(categoriesJson, catId, newPresetsArr) {
     return JSON.stringify(cats);
 }
 
-function addCategory(categoriesJson, rawName, baseTimerPresets, basePomoPresets) {
+function addCategory(categoriesJson, rawName) {
     var name = String(rawName || "").trim();
     if (!name) return null;
     var cats = parseCategories(categoriesJson);
@@ -154,8 +156,8 @@ function addCategory(categoriesJson, rawName, baseTimerPresets, basePomoPresets)
     cats.push({
         id: slug,
         name: name,
-        timerPresets: Array.isArray(baseTimerPresets) ? baseTimerPresets.slice() : [1500, 2700],
-        pomodoroPresets: Array.isArray(basePomoPresets) ? basePomoPresets.slice() : [{ focus: 30, brk: 5 }]
+        timerPresets: [],
+        pomodoroPresets: []
     });
     return {
         categoriesJson: JSON.stringify(cats),

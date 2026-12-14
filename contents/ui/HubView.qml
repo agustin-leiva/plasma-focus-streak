@@ -35,8 +35,20 @@ ColumnLayout {
         return opts;
     }
 
+    readonly property string currentHubMode: (activeTabId === "timer" || activeTabId === "pomodoro" || activeTabId === "stopwatch")
+        ? activeTabId
+        : appletRoot.currentMode
+
+    readonly property string tabModeCatId: currentHubMode === "timer"
+        ? appletRoot.timerCatId
+        : (currentHubMode === "pomodoro" ? appletRoot.pomodoroCatId : appletRoot.stopwatchCatId)
+
+    readonly property string tabModeCatName: currentHubMode === "timer"
+        ? appletRoot.timerCatName
+        : (currentHubMode === "pomodoro" ? appletRoot.pomodoroCatName : appletRoot.stopwatchCatName)
+
     readonly property int activeCategoryChoiceIdx: {
-        var cur = appletRoot.activeCatId;
+        var cur = tabModeCatId;
         for (var i = 0; i < activeCategoryChoices.length; i++) {
             if (activeCategoryChoices[i].value === cur) return i;
         }
@@ -117,7 +129,9 @@ ColumnLayout {
         return visibleStreakFilters[0].id;
     }
 
-    readonly property string activeCatKeyForMode: appletRoot.activeCatId !== "" ? appletRoot.activeCatId : "__all__"
+    readonly property string timerCatKey: appletRoot.timerCatId !== "" ? appletRoot.timerCatId : "__all__"
+    readonly property string pomodoroCatKey: appletRoot.pomodoroCatId !== "" ? appletRoot.pomodoroCatId : "__all__"
+    readonly property string stopwatchCatKey: appletRoot.stopwatchCatId !== "" ? appletRoot.stopwatchCatId : "__all__"
 
     readonly property var currentFilterStats: Store.computeModeStats(
         appletRoot.historyArr,
@@ -128,21 +142,21 @@ ColumnLayout {
         appletRoot.categoriesList
     )
 
-    readonly property var timerStats: Store.computeModeStats(appletRoot.historyArr, appletRoot.recordsObj, "timer", appletRoot.streakRulesCfg, activeCatKeyForMode, appletRoot.categoriesList)
-    readonly property var pomodoroStats: Store.computeModeStats(appletRoot.historyArr, appletRoot.recordsObj, "pomodoro", appletRoot.streakRulesCfg, activeCatKeyForMode, appletRoot.categoriesList)
-    readonly property var stopwatchStats: Store.computeModeStats(appletRoot.historyArr, appletRoot.recordsObj, "stopwatch", appletRoot.streakRulesCfg, activeCatKeyForMode, appletRoot.categoriesList)
+    readonly property var timerStats: Store.computeModeStats(appletRoot.historyArr, appletRoot.recordsObj, "timer", appletRoot.streakRulesCfg, timerCatKey, appletRoot.categoriesList)
+    readonly property var pomodoroStats: Store.computeModeStats(appletRoot.historyArr, appletRoot.recordsObj, "pomodoro", appletRoot.streakRulesCfg, pomodoroCatKey, appletRoot.categoriesList)
+    readonly property var stopwatchStats: Store.computeModeStats(appletRoot.historyArr, appletRoot.recordsObj, "stopwatch", appletRoot.streakRulesCfg, stopwatchCatKey, appletRoot.categoriesList)
 
-    readonly property var timerUsage: Store.computeModeUsageSummary(appletRoot.historyArr, appletRoot.categoriesList, "timer", appletRoot.activeCatId, appletRoot.t("uncategorized"), Engine.formatDuration)
-    readonly property var pomodoroUsage: Store.computeModeUsageSummary(appletRoot.historyArr, appletRoot.categoriesList, "pomodoro", appletRoot.activeCatId, appletRoot.t("uncategorized"), Engine.formatDuration)
-    readonly property var stopwatchUsage: Store.computeModeUsageSummary(appletRoot.historyArr, appletRoot.categoriesList, "stopwatch", appletRoot.activeCatId, appletRoot.t("uncategorized"), Engine.formatDuration)
+    readonly property var timerUsage: Store.computeModeUsageSummary(appletRoot.historyArr, appletRoot.categoriesList, "timer", appletRoot.timerCatId, appletRoot.t("uncategorized"), Engine.formatDuration)
+    readonly property var pomodoroUsage: Store.computeModeUsageSummary(appletRoot.historyArr, appletRoot.categoriesList, "pomodoro", appletRoot.pomodoroCatId, appletRoot.t("uncategorized"), Engine.formatDuration)
+    readonly property var stopwatchUsage: Store.computeModeUsageSummary(appletRoot.historyArr, appletRoot.categoriesList, "stopwatch", appletRoot.stopwatchCatId, appletRoot.t("uncategorized"), Engine.formatDuration)
     readonly property var stopwatchCatBreakdown: Store.computeCategoryBreakdown(appletRoot.historyArr, appletRoot.categoriesList, "stopwatch", appletRoot.t("uncategorized"))
 
-    // Save Timer / Pomodoro presets to active category (or global when Unspecified)
+    // Save Timer / Pomodoro presets to that mode's selected category (or global when Unspecified)
     function updateActiveTimerPresets(nextArr) {
-        if (appletRoot.activeCatId !== "") {
+        if (appletRoot.timerCatId !== "") {
             Plasmoid.configuration.categoriesJson = Store.saveCategoryTimerPresets(
                 Plasmoid.configuration.categoriesJson,
-                appletRoot.activeCatId,
+                appletRoot.timerCatId,
                 nextArr
             );
         } else {
@@ -151,10 +165,10 @@ ColumnLayout {
     }
 
     function updateActivePomodoroPresets(nextArr) {
-        if (appletRoot.activeCatId !== "") {
+        if (appletRoot.pomodoroCatId !== "") {
             Plasmoid.configuration.categoriesJson = Store.saveCategoryPomodoroPresets(
                 Plasmoid.configuration.categoriesJson,
-                appletRoot.activeCatId,
+                appletRoot.pomodoroCatId,
                 nextArr
             );
         } else {
@@ -169,18 +183,13 @@ ColumnLayout {
             return;
         }
         if (catEditState === "add") {
-            var res = Store.addCategory(
-                Plasmoid.configuration.categoriesJson,
-                trimmed,
-                appletRoot.timerPresets,
-                appletRoot.pomodoroPresets
-            );
+            var res = Store.addCategory(Plasmoid.configuration.categoriesJson, trimmed);
             if (res) {
                 Plasmoid.configuration.categoriesJson = res.categoriesJson;
-                Plasmoid.configuration.activeCategoryId = res.newId;
+                appletRoot.selectModeCategory(currentHubMode, res.newId);
             }
-        } else if (catEditState === "rename" && appletRoot.activeCatId !== "") {
-            var ren = Store.renameCategory(Plasmoid.configuration.categoriesJson, appletRoot.activeCatId, trimmed);
+        } else if (catEditState === "rename" && tabModeCatId !== "") {
+            var ren = Store.renameCategory(Plasmoid.configuration.categoriesJson, tabModeCatId, trimmed);
             if (ren) {
                 Plasmoid.configuration.categoriesJson = ren;
             }
@@ -189,16 +198,20 @@ ColumnLayout {
     }
 
     function deleteActiveCategory() {
-        if (appletRoot.activeCatId === "") return;
+        var targetId = tabModeCatId;
+        if (targetId === "") return;
         var del = Store.deleteCategory(
             Plasmoid.configuration.categoriesJson,
             Plasmoid.configuration.sessionsHistoryJson,
-            appletRoot.activeCatId
+            targetId
         );
         if (del) {
             Plasmoid.configuration.categoriesJson = del.categoriesJson;
             Plasmoid.configuration.sessionsHistoryJson = del.historyJson;
-            Plasmoid.configuration.activeCategoryId = "";
+            if (Plasmoid.configuration.timerCategoryId === targetId) Plasmoid.configuration.timerCategoryId = "";
+            if (Plasmoid.configuration.pomodoroCategoryId === targetId) Plasmoid.configuration.pomodoroCategoryId = "";
+            if (Plasmoid.configuration.stopwatchCategoryId === targetId) Plasmoid.configuration.stopwatchCategoryId = "";
+            if (Plasmoid.configuration.activeCategoryId === targetId) Plasmoid.configuration.activeCategoryId = "";
         }
         catEditState = "";
     }
@@ -225,7 +238,7 @@ ColumnLayout {
                 textRole: "text"
                 valueRole: "value"
                 currentIndex: hubRoot.activeCategoryChoiceIdx
-                onActivated: hubRoot.appletRoot.selectCategory(currentValue)
+                onActivated: hubRoot.appletRoot.selectModeCategory(hubRoot.currentHubMode, currentValue)
             }
 
             PlasmaComponents.ToolButton {
@@ -241,20 +254,20 @@ ColumnLayout {
             }
 
             PlasmaComponents.ToolButton {
-                visible: hubRoot.appletRoot.activeCatId !== ""
+                visible: hubRoot.tabModeCatId !== ""
                 icon.name: "document-edit"
                 implicitWidth: 26
                 implicitHeight: 26
                 PlasmaComponents.ToolTip.text: hubRoot.appletRoot.t("renameBtn")
                 PlasmaComponents.ToolTip.visible: hovered
                 onClicked: {
-                    catNameField.text = hubRoot.appletRoot.activeCatName;
+                    catNameField.text = hubRoot.tabModeCatName;
                     hubRoot.catEditState = (hubRoot.catEditState === "rename") ? "" : "rename";
                 }
             }
 
             PlasmaComponents.ToolButton {
-                visible: hubRoot.appletRoot.activeCatId !== ""
+                visible: hubRoot.tabModeCatId !== ""
                 icon.name: "edit-delete-remove"
                 implicitWidth: 26
                 implicitHeight: 26
@@ -386,6 +399,16 @@ ColumnLayout {
                     width: timerScroll.availableWidth
                     spacing: Kirigami.Units.smallSpacing
 
+                    PlasmaComponents.Label {
+                        visible: hubRoot.appletRoot.timerPresets.length === 0
+                        width: timerScroll.availableWidth
+                        horizontalAlignment: Text.AlignHCenter
+                        topPadding: 14
+                        text: hubRoot.appletRoot.t("noCategoryPresets")
+                        font.pixelSize: hubRoot.smallPx
+                        opacity: 0.65
+                    }
+
                     Repeater {
                         model: hubRoot.appletRoot.timerPresets
 
@@ -415,7 +438,7 @@ ColumnLayout {
                                 }
 
                                 PlasmaComponents.ToolButton {
-                                    visible: hubRoot.appletRoot.timerPresets.length > 1
+                                    visible: hubRoot.appletRoot.timerCatId !== "" || hubRoot.appletRoot.timerPresets.length > 1
                                     icon.name: "edit-delete-remove"
                                     implicitWidth: 24
                                     implicitHeight: 24
@@ -468,7 +491,7 @@ ColumnLayout {
                     onClicked: {
                         var sec = customTimerSpin.value * 60;
                         var arr = hubRoot.appletRoot.timerPresets.slice();
-                        if (arr.indexOf(sec) === -1 && arr.length < 8) {
+                        if (arr.indexOf(sec) === -1 && arr.length < 12) {
                             arr.push(sec);
                             arr.sort(function(a, b) { return a - b; });
                             hubRoot.updateActiveTimerPresets(arr);
@@ -548,6 +571,16 @@ ColumnLayout {
                     width: pomoScroll.availableWidth
                     spacing: 6
 
+                    PlasmaComponents.Label {
+                        visible: hubRoot.appletRoot.pomodoroPresets.length === 0
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        topPadding: 14
+                        text: hubRoot.appletRoot.t("noCategoryPresets")
+                        font.pixelSize: hubRoot.smallPx
+                        opacity: 0.65
+                    }
+
                     Repeater {
                         model: hubRoot.appletRoot.pomodoroPresets
 
@@ -577,7 +610,7 @@ ColumnLayout {
                                 Item { Layout.fillWidth: true }
 
                                 PlasmaComponents.ToolButton {
-                                    visible: hubRoot.appletRoot.pomodoroPresets.length > 1
+                                    visible: hubRoot.appletRoot.pomodoroCatId !== "" || hubRoot.appletRoot.pomodoroPresets.length > 1
                                     icon.name: "edit-delete-remove"
                                     implicitWidth: 24
                                     implicitHeight: 24
@@ -631,7 +664,7 @@ ColumnLayout {
                     icon.name: "list-add"
                     onClicked: {
                         var arr = hubRoot.appletRoot.pomodoroPresets.slice();
-                        if (arr.length < 8) {
+                        if (arr.length < 12) {
                             arr.push({ focus: pomoFocusSpin.value, brk: pomoBreakSpin.value });
                             hubRoot.updateActivePomodoroPresets(arr);
                         }
