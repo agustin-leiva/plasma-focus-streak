@@ -7,6 +7,11 @@ ConfigModel {
         source: "config/ConfigGeneral.qml"
     }
     ConfigCategory {
+        name: "Appearance"
+        icon: "preferences-desktop-color"
+        source: "config/ConfigAppearance.qml"
+    }
+    ConfigCategory {
         name: "Hub & Views"
         icon: "view-list-details"
         source: "config/ConfigHub.qml"

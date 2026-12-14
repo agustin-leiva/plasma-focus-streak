@@ -183,7 +183,25 @@ var STRINGS = {
         cfgStreaksFiltersSection: "Visible Mode Filters inside Streaks",
         cfgHistoryFiltersSection: "Visible Mode Filters inside History",
         cfgShowAllFilter: "All (Combined)",
-        cfgRegisterAppLauncher: "Show in Application Menu (standalone window):"
+        cfgRegisterAppLauncher: "Show in Application Menu (standalone window):",
+        // Appearance (Panel & Minimal Window)
+        cfgPanelIconRing: "Animate panel clock icon as progress ring (while running):",
+        cfgPanelStyleSection: "Panel Bar — Time & Progress Bar Style",
+        cfgWindowStyleSection: "Minimal Window — Time & Progress Bar Style",
+        cfgBarPosition: "Progress bar position:",
+        cfgPosBottom: "Below time",
+        cfgPosCenter: "Centered behind time",
+        cfgPosTop: "Above time",
+        cfgBarLengthPct: "Progress bar length (%):",
+        cfgBarThicknessPx: "Progress bar thickness (px):",
+        cfgBarOpacityPct: "Progress bar opacity (%):",
+        cfgBarColor: "Progress bar color:",
+        cfgTimeScalePct: "Time font size (%):",
+        cfgTimeBold: "Bold time digits:",
+        cfgTimeColor: "Time text color:",
+        cfgThemeDefaultColor: "Theme Default",
+        cfgPickColor: "Choose Color",
+        cfgResetColor: "Reset to theme"
     },
     es: {
         appTitle: "Focus Timer & Streaks",
@@ -367,7 +385,25 @@ var STRINGS = {
         cfgStreaksFiltersSection: "Filtros visibles dentro de Rachas",
         cfgHistoryFiltersSection: "Filtros visibles dentro de Historial",
         cfgShowAllFilter: "Todos (Combinado)",
-        cfgRegisterAppLauncher: "Mostrar en el menú de aplicaciones (ventana independiente):"
+        cfgRegisterAppLauncher: "Mostrar en el menú de aplicaciones (ventana independiente):",
+        // Appearance (Panel & Minimal Window)
+        cfgPanelIconRing: "Animar el icono del reloj en barra como anillo de progreso (mientras corre):",
+        cfgPanelStyleSection: "Elemento en barra — Estilo de tiempo y barra de progreso",
+        cfgWindowStyleSection: "Ventana Minimalista — Estilo de tiempo y barra de progreso",
+        cfgBarPosition: "Posición de la barra de progreso:",
+        cfgPosBottom: "Debajo del tiempo",
+        cfgPosCenter: "Centrada detrás del tiempo",
+        cfgPosTop: "Arriba del tiempo",
+        cfgBarLengthPct: "Longitud de la barra (%):",
+        cfgBarThicknessPx: "Anchura / grosor de la barra (px):",
+        cfgBarOpacityPct: "Opacidad de la barra (%):",
+        cfgBarColor: "Color de la barra de progreso:",
+        cfgTimeScalePct: "Tamaño del tiempo (%):",
+        cfgTimeBold: "Tiempo en negrita:",
+        cfgTimeColor: "Color del texto del tiempo:",
+        cfgThemeDefaultColor: "Color del tema",
+        cfgPickColor: "Elegir color",
+        cfgResetColor: "Restaurar tema"
     }
 };
 

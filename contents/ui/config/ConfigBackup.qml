@@ -19,6 +19,15 @@ KCMUtils.SimpleKCM {
     property string cfg_iconClickAction: "toggle"
     property string cfg_textClickAction: "popup"
     property bool cfg_showPanelProgressBar: true
+    property bool cfg_panelIconProgressRing: true
+    property string cfg_panelBarPosition: "bottom"
+    property int cfg_panelBarWidthPercent: 100
+    property int cfg_panelBarThickness: 3
+    property int cfg_panelBarOpacity: 100
+    property string cfg_panelBarColor: ""
+    property int cfg_panelTimeFontScale: 100
+    property bool cfg_panelTimeBold: false
+    property string cfg_panelTimeColor: ""
     property bool cfg_hidePanelTimeWhenPinned: false
     property bool cfg_hidePanelBarWhenPinned: false
     property bool cfg_showClockAnimation: true
@@ -37,6 +46,12 @@ KCMUtils.SimpleKCM {
     property bool cfg_keepRingOnShrink: false
     property int cfg_windowProgressBarWidthPercent: 88
     property int cfg_windowProgressBarThickness: 6
+    property string cfg_windowBarPosition: "bottom"
+    property int cfg_windowBarOpacity: 100
+    property string cfg_windowBarColor: ""
+    property int cfg_windowTimeFontScale: 100
+    property bool cfg_windowTimeBold: true
+    property string cfg_windowTimeColor: ""
     property int cfg_windowEdgeMargin: 6
     property int cfg_windowTimeBarSpacing: 6
     property bool cfg_playSoundOnFinish: true

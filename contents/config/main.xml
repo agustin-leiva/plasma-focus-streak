@@ -17,6 +17,33 @@
     <entry name="showPanelProgressBar" type="Bool">
       <default>true</default>
     </entry>
+    <entry name="panelIconProgressRing" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="panelBarPosition" type="String">
+      <default>bottom</default>
+    </entry>
+    <entry name="panelBarWidthPercent" type="Int">
+      <default>100</default>
+    </entry>
+    <entry name="panelBarThickness" type="Int">
+      <default>3</default>
+    </entry>
+    <entry name="panelBarOpacity" type="Int">
+      <default>100</default>
+    </entry>
+    <entry name="panelBarColor" type="String">
+      <default></default>
+    </entry>
+    <entry name="panelTimeFontScale" type="Int">
+      <default>100</default>
+    </entry>
+    <entry name="panelTimeBold" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="panelTimeColor" type="String">
+      <default></default>
+    </entry>
     <entry name="hidePanelTimeWhenPinned" type="Bool">
       <default>false</default>
     </entry>
@@ -70,6 +97,24 @@
     </entry>
     <entry name="windowProgressBarThickness" type="Int">
       <default>6</default>
+    </entry>
+    <entry name="windowBarPosition" type="String">
+      <default>bottom</default>
+    </entry>
+    <entry name="windowBarOpacity" type="Int">
+      <default>100</default>
+    </entry>
+    <entry name="windowBarColor" type="String">
+      <default></default>
+    </entry>
+    <entry name="windowTimeFontScale" type="Int">
+      <default>100</default>
+    </entry>
+    <entry name="windowTimeBold" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="windowTimeColor" type="String">
+      <default></default>
     </entry>
     <entry name="windowEdgeMargin" type="Int">
       <default>6</default>
