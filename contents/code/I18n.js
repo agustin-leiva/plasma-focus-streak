@@ -35,6 +35,7 @@ var STRINGS = {
         hideRingTooltip: "Hide clock ring animation",
         showRingTooltip: "Show clock ring animation",
         ctxStartStopwatch: "Stopwatch",
+        ctxStopwatchBreak: "Break: %1",
         ctxTimerHeader: "Timer Presets",
         ctxPomodoroHeader: "Pomodoro",
         focusBreakTag: "",
@@ -181,7 +182,8 @@ var STRINGS = {
         cfgHubTabsSection: "Visible Tabs in Hub View",
         cfgStreaksFiltersSection: "Visible Mode Filters inside Streaks",
         cfgHistoryFiltersSection: "Visible Mode Filters inside History",
-        cfgShowAllFilter: "All (Combined)"
+        cfgShowAllFilter: "All (Combined)",
+        cfgRegisterAppLauncher: "Show in Application Menu (standalone window):"
     },
     es: {
         appTitle: "Focus Timer & Streaks",
@@ -217,6 +219,7 @@ var STRINGS = {
         hideRingTooltip: "Quitar animación del reloj",
         showRingTooltip: "Mostrar animación del reloj",
         ctxStartStopwatch: "Cronómetro",
+        ctxStopwatchBreak: "Descanso: %1",
         ctxTimerHeader: "Temporizadores",
         ctxPomodoroHeader: "Pomodoro",
         focusBreakTag: "",
@@ -363,7 +366,8 @@ var STRINGS = {
         cfgHubTabsSection: "Pestañas visibles en el Hub",
         cfgStreaksFiltersSection: "Filtros visibles dentro de Rachas",
         cfgHistoryFiltersSection: "Filtros visibles dentro de Historial",
-        cfgShowAllFilter: "Todos (Combinado)"
+        cfgShowAllFilter: "Todos (Combinado)",
+        cfgRegisterAppLauncher: "Mostrar en el menú de aplicaciones (ventana independiente):"
     }
 };
 

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasma5support as P5Support
 import org.kde.kirigami as Kirigami
 
 import "../code/I18n.js" as I18n
@@ -70,6 +71,22 @@ PlasmoidItem {
 
     readonly property bool isNewRecord: (currentMode === "stopwatch" && !inBreakPhase && stopwatchMeta.isNewRecord)
 
+    readonly property bool stopwatchBreakEnabled: (Plasmoid.configuration.breakMode || "proportional") !== "none"
+    readonly property int stopwatchMenuBreakSec: {
+        var bm = Plasmoid.configuration.breakMode || "proportional";
+        if (bm === "none") return 0;
+        if (bm === "fixed") return Math.max(60, (Plasmoid.configuration.fixedBreakMinutes || 5) * 60);
+        if (currentMode === "stopwatch" && !inBreakPhase && currentElapsedSec >= 10) {
+            return Engine.computeBreakSeconds(currentElapsedSec, "proportional", Plasmoid.configuration.flowRatio || 5, 5);
+        }
+        if (suggestedBreakSec > 0) return suggestedBreakSec;
+        return 0;
+    }
+    readonly property string stopwatchMenuBreakText: "      " + t(
+        "ctxStopwatchBreak",
+        stopwatchMenuBreakSec > 0 ? Engine.formatDuration(stopwatchMenuBreakSec, false) : "--:--"
+    )
+
     readonly property int displaySeconds: {
         if (currentMode === "stopwatch" && !inBreakPhase) {
             return currentElapsedSec;
@@ -126,6 +143,43 @@ PlasmoidItem {
 
     SoundHelper {
         id: soundPlayer
+    }
+
+    P5Support.DataSource {
+        id: launcherExec
+        engine: "executable"
+        connectedSources: []
+        onNewData: function(sourceName) {
+            disconnectSource(sourceName);
+        }
+    }
+
+    function syncDesktopLauncher(enabled) {
+        var desktopFile = "$HOME/.local/share/applications/io.github.agustin-arg.focustimerstreaks.desktop";
+        if (enabled) {
+            var cmd = "mkdir -p \"$HOME/.local/share/applications\" && cat << 'EOF' > \"" + desktopFile + "\"\n"
+                + "[Desktop Entry]\n"
+                + "Type=Application\n"
+                + "Name=Focus Timer & Streaks\n"
+                + "Comment=Countdown timer, Pomodoro cycles, and stopwatch with streaks\n"
+                + "Comment[es]=Temporizador, Pomodoro y cronómetro con rachas\n"
+                + "Exec=plasmawindowed io.github.agustin-arg.focustimerstreaks\n"
+                + "Icon=chronometer\n"
+                + "Categories=Utility;Clock;KDE;\n"
+                + "EOF\n"
+                + "(command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true)";
+            launcherExec.connectSource(cmd);
+        } else {
+            var rmCmd = "rm -f \"" + desktopFile + "\" && (command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true)";
+            launcherExec.connectSource(rmCmd);
+        }
+    }
+
+    Connections {
+        target: Plasmoid.configuration
+        function onRegisterAppLauncherChanged() {
+            root.syncDesktopLauncher(Plasmoid.configuration.registerAppLauncher);
+        }
     }
 
     Timer {
@@ -419,6 +473,26 @@ PlasmoidItem {
         resetToModeDefaults(mode);
     }
 
+    function triggerStopwatchMenuBreak() {
+        var brkSec = stopwatchMenuBreakSec;
+        if (brkSec <= 0) return;
+        if (currentMode === "stopwatch" && !inBreakPhase && currentElapsedSec >= 10) {
+            syncElapsed();
+            var elapsed = currentElapsedSec;
+            running = false;
+            paused = false;
+            startedAtMs = 0;
+            accumulatedMs = 0;
+            currentElapsedSec = 0;
+            recordFocusDuration("stopwatch", elapsed);
+            lastSavedFocusSec = elapsed;
+            beginEarnedBreak(brkSec);
+            return;
+        }
+        currentMode = "stopwatch";
+        beginEarnedBreak(brkSec);
+    }
+
     function resetSessionWithoutSaving() {
         breakSuggestionVisible = false;
         resetToModeDefaults(currentMode);
@@ -564,6 +638,12 @@ PlasmoidItem {
             text: root.t("ctxStartStopwatch")
             icon.name: "chronometer"
             onTriggered: root.startStopwatch()
+        },
+        PlasmaCore.Action {
+            text: root.stopwatchMenuBreakText
+            visible: root.stopwatchBreakEnabled
+            enabled: root.stopwatchMenuBreakSec > 0
+            onTriggered: root.triggerStopwatchMenuBreak()
         },
         PlasmaCore.Action {
             isSeparator: true

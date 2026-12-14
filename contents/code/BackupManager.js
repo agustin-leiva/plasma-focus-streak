@@ -28,6 +28,7 @@ var SETTINGS_KEYS = [
     "playSoundOnFinish",
     "soundPath",
     "sendNotifications",
+    "registerAppLauncher",
     "defaultMode",
     "lastTimerSeconds",
     "lastPomodoroFocusMinutes",

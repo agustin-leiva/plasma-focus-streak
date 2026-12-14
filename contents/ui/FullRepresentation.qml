@@ -468,6 +468,14 @@ PlasmaExtras.Representation {
                     onActivated: fullRoot.appletRoot.startStopwatch()
                 }
 
+                PopupMenuRow {
+                    text: fullRoot.appletRoot.stopwatchMenuBreakText
+                    visible: fullRoot.appletRoot.stopwatchBreakEnabled
+                    enabled: fullRoot.appletRoot.stopwatchMenuBreakSec > 0
+                    opacity: enabled ? 0.92 : 0.55
+                    onActivated: fullRoot.appletRoot.triggerStopwatchMenuBreak()
+                }
+
                 PopupMenuDivider {}
 
                 Repeater {

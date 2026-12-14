@@ -33,6 +33,7 @@ KCMUtils.SimpleKCM {
     property alias cfg_sendNotifications: sendNotificationsCheck.checked
     property alias cfg_playSoundOnFinish: playSoundCheck.checked
     property alias cfg_soundPath: soundPathField.text
+    property alias cfg_registerAppLauncher: registerAppLauncherCheck.checked
 
     function t(key) {
         return I18n.tr(key, cfg_language);
@@ -198,6 +199,15 @@ KCMUtils.SimpleKCM {
             Layout.fillWidth: true
             enabled: playSoundCheck.checked
             Kirigami.FormData.label: cfgGeneral.t("cfgSoundPath")
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+        }
+
+        QQC2.CheckBox {
+            id: registerAppLauncherCheck
+            Kirigami.FormData.label: cfgGeneral.t("cfgRegisterAppLauncher")
         }
     }
 }

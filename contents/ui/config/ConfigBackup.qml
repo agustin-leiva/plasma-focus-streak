@@ -42,6 +42,7 @@ KCMUtils.SimpleKCM {
     property bool cfg_playSoundOnFinish: true
     property string cfg_soundPath: "/usr/share/sounds/freedesktop/stereo/complete.oga"
     property bool cfg_sendNotifications: true
+    property bool cfg_registerAppLauncher: false
 
     property string cfg_defaultMode: "timer"
     property int cfg_lastTimerSeconds: 1500
