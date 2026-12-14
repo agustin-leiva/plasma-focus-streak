@@ -20,8 +20,14 @@ KCMUtils.SimpleKCM {
     property alias cfg_pomodoroLongBreakMinutes: pomoLongSpin.value
     property alias cfg_pomodoroCyclesBeforeLong: pomoCyclesSpin.value
 
+    property string cfg_language: "auto"
+
     function t(key) {
-        return I18n.tr(key, Plasmoid.configuration.language || "auto");
+        var lang = cfg_language;
+        if (lang === "auto" && typeof Plasmoid !== "undefined" && Plasmoid && Plasmoid.configuration) {
+            lang = Plasmoid.configuration.language || "auto";
+        }
+        return I18n.tr(key, lang);
     }
 
     Kirigami.FormLayout {

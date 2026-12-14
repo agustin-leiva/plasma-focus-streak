@@ -154,12 +154,13 @@ ColumnLayout {
             }
 
             QQC2.ScrollView {
+                id: timerScroll
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
 
                 Flow {
-                    width: parent.width
+                    width: timerScroll.availableWidth
                     spacing: Kirigami.Units.smallSpacing
 
                     Repeater {
