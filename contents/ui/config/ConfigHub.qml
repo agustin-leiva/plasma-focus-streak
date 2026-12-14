@@ -42,29 +42,34 @@ KCMUtils.SimpleKCM {
             Kirigami.FormData.label: cfgHub.t("cfgHubTabsSection")
         }
 
-        QQC2.CheckBox {
-            id: hubTimerCheck
-            text: cfgHub.t("modeTimer")
-        }
+        ColumnLayout {
+            Kirigami.FormData.label: cfgHub.t("cfgShowShort")
+            spacing: 4
 
-        QQC2.CheckBox {
-            id: hubPomoCheck
-            text: cfgHub.t("modePomodoro")
-        }
+            QQC2.CheckBox {
+                id: hubTimerCheck
+                text: cfgHub.t("modeTimer")
+            }
 
-        QQC2.CheckBox {
-            id: hubSwCheck
-            text: cfgHub.t("modeStopwatch")
-        }
+            QQC2.CheckBox {
+                id: hubPomoCheck
+                text: cfgHub.t("modePomodoro")
+            }
 
-        QQC2.CheckBox {
-            id: hubStreaksCheck
-            text: cfgHub.t("tabStreaks")
-        }
+            QQC2.CheckBox {
+                id: hubSwCheck
+                text: cfgHub.t("modeStopwatch")
+            }
 
-        QQC2.CheckBox {
-            id: hubHistoryCheck
-            text: cfgHub.t("tabHistory")
+            QQC2.CheckBox {
+                id: hubStreaksCheck
+                text: cfgHub.t("tabStreaks")
+            }
+
+            QQC2.CheckBox {
+                id: hubHistoryCheck
+                text: cfgHub.t("tabHistory")
+            }
         }
 
         Kirigami.Separator {
@@ -72,24 +77,29 @@ KCMUtils.SimpleKCM {
             Kirigami.FormData.label: cfgHub.t("cfgStreaksFiltersSection")
         }
 
-        QQC2.CheckBox {
-            id: streaksAllCheck
-            text: cfgHub.t("cfgShowAllFilter")
-        }
+        ColumnLayout {
+            Kirigami.FormData.label: cfgHub.t("cfgShowShort")
+            spacing: 4
 
-        QQC2.CheckBox {
-            id: streaksTimerCheck
-            text: cfgHub.t("modeTimer")
-        }
+            QQC2.CheckBox {
+                id: streaksAllCheck
+                text: cfgHub.t("cfgShowAllFilter")
+            }
 
-        QQC2.CheckBox {
-            id: streaksPomoCheck
-            text: cfgHub.t("modePomodoro")
-        }
+            QQC2.CheckBox {
+                id: streaksTimerCheck
+                text: cfgHub.t("modeTimer")
+            }
 
-        QQC2.CheckBox {
-            id: streaksSwCheck
-            text: cfgHub.t("modeStopwatch")
+            QQC2.CheckBox {
+                id: streaksPomoCheck
+                text: cfgHub.t("modePomodoro")
+            }
+
+            QQC2.CheckBox {
+                id: streaksSwCheck
+                text: cfgHub.t("modeStopwatch")
+            }
         }
 
         Kirigami.Separator {
@@ -97,24 +107,29 @@ KCMUtils.SimpleKCM {
             Kirigami.FormData.label: cfgHub.t("cfgHistoryFiltersSection")
         }
 
-        QQC2.CheckBox {
-            id: histAllCheck
-            text: cfgHub.t("cfgShowAllFilter")
-        }
+        ColumnLayout {
+            Kirigami.FormData.label: cfgHub.t("cfgShowShort")
+            spacing: 4
 
-        QQC2.CheckBox {
-            id: histTimerCheck
-            text: cfgHub.t("modeTimer")
-        }
+            QQC2.CheckBox {
+                id: histAllCheck
+                text: cfgHub.t("cfgShowAllFilter")
+            }
 
-        QQC2.CheckBox {
-            id: histPomoCheck
-            text: cfgHub.t("modePomodoro")
-        }
+            QQC2.CheckBox {
+                id: histTimerCheck
+                text: cfgHub.t("modeTimer")
+            }
 
-        QQC2.CheckBox {
-            id: histSwCheck
-            text: cfgHub.t("modeStopwatch")
+            QQC2.CheckBox {
+                id: histPomoCheck
+                text: cfgHub.t("modePomodoro")
+            }
+
+            QQC2.CheckBox {
+                id: histSwCheck
+                text: cfgHub.t("modeStopwatch")
+            }
         }
     }
 }

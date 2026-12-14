@@ -8,32 +8,26 @@ import org.kde.kirigami as Kirigami
 import "../code/TimerEngine.js" as Engine
 import "../code/StreakStore.js" as Store
 
-// Vertical session history log with mode sub-filters, date/duration sorting,
-// manual session creation, inline editing, and deletion.
+// Vertical session history log with mode & category filters, date/duration sorting,
+// manual session creation (with category), inline editing, deletion, and Hub font scaling.
 ColumnLayout {
     id: histRoot
 
     required property var appletRoot
 
+    readonly property real fs: Math.max(0.75, Math.min(1.45, (Plasmoid.configuration.hubFontScale || 100) / 100.0))
+    readonly property int smallPx: Math.max(9, Math.round(Kirigami.Theme.smallFont.pixelSize * fs))
+    readonly property int basePx: Math.max(10, Math.round(Kirigami.Theme.defaultFont.pixelSize * fs))
+
     spacing: 6
 
     readonly property var visibleFilters: {
         var arr = [];
-        if (Plasmoid.configuration.historyShowAll) {
-            arr.push({ id: "all", label: appletRoot.t("filterAll") });
-        }
-        if (Plasmoid.configuration.historyShowTimer) {
-            arr.push({ id: "timer", label: appletRoot.t("modeTimer") });
-        }
-        if (Plasmoid.configuration.historyShowPomodoro) {
-            arr.push({ id: "pomodoro", label: appletRoot.t("modePomodoro") });
-        }
-        if (Plasmoid.configuration.historyShowStopwatch) {
-            arr.push({ id: "stopwatch", label: appletRoot.t("modeStopwatch") });
-        }
-        if (arr.length === 0) {
-            arr.push({ id: "all", label: appletRoot.t("filterAll") });
-        }
+        if (Plasmoid.configuration.historyShowAll) arr.push({ id: "all", label: appletRoot.t("filterAll") });
+        if (Plasmoid.configuration.historyShowTimer) arr.push({ id: "timer", label: appletRoot.t("modeTimer") });
+        if (Plasmoid.configuration.historyShowPomodoro) arr.push({ id: "pomodoro", label: appletRoot.t("modePomodoro") });
+        if (Plasmoid.configuration.historyShowStopwatch) arr.push({ id: "stopwatch", label: appletRoot.t("modeStopwatch") });
+        if (arr.length === 0) arr.push({ id: "all", label: appletRoot.t("filterAll") });
         return arr;
     }
 
@@ -45,45 +39,97 @@ ColumnLayout {
         return visibleFilters[0].id;
     }
 
+    readonly property var categoryFilterOptions: {
+        var opts = [
+            { value: "__all__", text: appletRoot.t("allCategories") },
+            { value: "", text: appletRoot.t("uncategorized") }
+        ];
+        var cats = appletRoot.categoriesList;
+        for (var i = 0; i < cats.length; i++) {
+            opts.push({ value: cats[i].id, text: cats[i].name });
+        }
+        return opts;
+    }
+
+    readonly property string activeCategoryFilter: {
+        var saved = Plasmoid.configuration.lastHistoryCategory;
+        if (saved === undefined || saved === null) return "__all__";
+        for (var i = 0; i < categoryFilterOptions.length; i++) {
+            if (categoryFilterOptions[i].value === saved) return saved;
+        }
+        return "__all__";
+    }
+
+    readonly property int activeCategoryFilterIndex: {
+        for (var i = 0; i < categoryFilterOptions.length; i++) {
+            if (categoryFilterOptions[i].value === activeCategoryFilter) return i;
+        }
+        return 0;
+    }
+
+    readonly property var formCategoryOptions: {
+        var opts = [{ value: "", text: appletRoot.t("uncategorized") }];
+        var cats = appletRoot.categoriesList;
+        for (var i = 0; i < cats.length; i++) {
+            opts.push({ value: cats[i].id, text: cats[i].name });
+        }
+        return opts;
+    }
+
     readonly property string activeSort: Plasmoid.configuration.lastHistorySort || "date_desc"
 
     readonly property var sessionRows: Store.buildHistoryList(
         appletRoot.historyArr,
         activeFilter,
-        activeSort
+        activeSort,
+        activeCategoryFilter,
+        appletRoot.categoriesList
     )
 
     // Inline Add / Edit form state
     property bool editorOpen: false
-    property int editingOrigIndex: -1   // -1 = adding new manual session, >= 0 = editing existing session
+    property int editingOrigIndex: -1
     property string formMode: "timer"
+    property string formCategory: ""
     property string formDay: ""
     property int formMinutes: 25
     property int formSeconds: 0
 
+    function findFormCatIdx(cid) {
+        for (var i = 0; i < formCategoryOptions.length; i++) {
+            if (formCategoryOptions[i].value === cid) return i;
+        }
+        return 0;
+    }
+
     function openAddForm() {
         editingOrigIndex = -1;
         formMode = (activeFilter !== "all") ? activeFilter : (appletRoot.currentMode || "timer");
+        formCategory = (activeCategoryFilter !== "__all__") ? activeCategoryFilter : (appletRoot.activeCatId || "");
         formDay = Store.dateToKey(new Date());
         formMinutes = 25;
         formSeconds = 0;
         dayInput.text = formDay;
+        formCatCombo.currentIndex = findFormCatIdx(formCategory);
         editorOpen = true;
     }
 
     function openEditForm(rowObj) {
         editingOrigIndex = rowObj.origIndex;
         formMode = rowObj.mode || "timer";
+        formCategory = rowObj.cat || "";
         formDay = rowObj.day || Store.dateToKey(new Date());
         formMinutes = Math.floor((rowObj.sec || 0) / 60);
         formSeconds = (rowObj.sec || 0) % 60;
         dayInput.text = formDay;
+        formCatCombo.currentIndex = findFormCatIdx(formCategory);
         editorOpen = true;
     }
 
     function saveEditorForm() {
         var totalSec = Math.max(10, (minSpin.value * 60) + secSpin.value);
         var chosenMode = modeCombo.currentValue || formMode || "timer";
+        var chosenCat = formCatCombo.currentValue !== undefined ? formCatCombo.currentValue : formCategory;
         var chosenDay = Store.normalizeDayKey(dayInput.text);
         var res = null;
 
@@ -94,7 +140,9 @@ ColumnLayout {
                 chosenMode,
                 chosenDay,
                 totalSec,
-                appletRoot.streakRulesCfg
+                appletRoot.streakRulesCfg,
+                chosenCat,
+                appletRoot.categoriesList
             );
         } else {
             res = Store.addManualSession(
@@ -102,7 +150,9 @@ ColumnLayout {
                 chosenMode,
                 chosenDay,
                 totalSec,
-                appletRoot.streakRulesCfg
+                appletRoot.streakRulesCfg,
+                chosenCat,
+                appletRoot.categoriesList
             );
         }
 
@@ -118,7 +168,8 @@ ColumnLayout {
         var res = Store.deleteSessionAt(
             Plasmoid.configuration.sessionsHistoryJson,
             origIdx,
-            appletRoot.streakRulesCfg
+            appletRoot.streakRulesCfg,
+            appletRoot.categoriesList
         );
         if (res) {
             Plasmoid.configuration.sessionsHistoryJson = res.historyJson;
@@ -142,7 +193,7 @@ ColumnLayout {
         return appletRoot.t("modeTimer");
     }
 
-    // Sub-filter pills (All / Timer / Pomodoro / Stopwatch — remembers last opened!)
+    // Sub-filter pills (All / Timer / Pomodoro / Stopwatch)
     RowLayout {
         Layout.fillWidth: true
         visible: histRoot.visibleFilters.length > 1
@@ -157,18 +208,27 @@ ColumnLayout {
                 checkable: true
                 checked: histRoot.activeFilter === modelData.id
                 text: modelData.label
-                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                font.pixelSize: histRoot.smallPx
                 onClicked: Plasmoid.configuration.lastHistoryFilter = modelData.id
             }
         }
     }
 
-    // Sort controls + Manual Add button
+    // Category Filter + Sort controls + Manual Add button
     RowLayout {
         Layout.fillWidth: true
         spacing: 4
 
-        // Sort by Date toggle
+        QQC2.ComboBox {
+            Layout.preferredWidth: 135
+            font.pixelSize: histRoot.smallPx
+            model: histRoot.categoryFilterOptions
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: histRoot.activeCategoryFilterIndex
+            onActivated: Plasmoid.configuration.lastHistoryCategory = currentValue
+        }
+
         PlasmaComponents.ToolButton {
             readonly property bool isDateSort: histRoot.activeSort === "date_desc" || histRoot.activeSort === "date_asc"
             checkable: true
@@ -177,7 +237,7 @@ ColumnLayout {
             text: histRoot.activeSort === "date_asc"
                 ? ("↑ " + histRoot.appletRoot.t("histSortDateAsc"))
                 : ("↓ " + histRoot.appletRoot.t("histSortDateDesc"))
-            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+            font.pixelSize: histRoot.smallPx
             onClicked: {
                 Plasmoid.configuration.lastHistorySort = (histRoot.activeSort === "date_desc")
                     ? "date_asc"
@@ -185,7 +245,6 @@ ColumnLayout {
             }
         }
 
-        // Sort by Duration toggle
         PlasmaComponents.ToolButton {
             readonly property bool isDurSort: histRoot.activeSort === "dur_desc" || histRoot.activeSort === "dur_asc"
             checkable: true
@@ -194,7 +253,7 @@ ColumnLayout {
             text: histRoot.activeSort === "dur_asc"
                 ? ("↑ " + histRoot.appletRoot.t("histSortDurAsc"))
                 : ("↓ " + histRoot.appletRoot.t("histSortDurDesc"))
-            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+            font.pixelSize: histRoot.smallPx
             onClicked: {
                 Plasmoid.configuration.lastHistorySort = (histRoot.activeSort === "dur_desc")
                     ? "dur_asc"
@@ -204,13 +263,12 @@ ColumnLayout {
 
         Item { Layout.fillWidth: true }
 
-        // Add Manual Session button
         PlasmaComponents.Button {
             icon.name: histRoot.editorOpen && histRoot.editingOrigIndex === -1 ? "dialog-cancel" : "list-add"
             text: histRoot.editorOpen && histRoot.editingOrigIndex === -1
                 ? histRoot.appletRoot.t("histCancelBtn")
                 : histRoot.appletRoot.t("histAddBtn")
-            font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+            font.pixelSize: histRoot.smallPx
             onClicked: {
                 if (histRoot.editorOpen && histRoot.editingOrigIndex === -1) {
                     histRoot.editorOpen = false;
@@ -242,17 +300,18 @@ ColumnLayout {
                     ? histRoot.appletRoot.t("histEditTitle")
                     : histRoot.appletRoot.t("histAddTitle")
                 font.weight: Font.DemiBold
-                font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                font.pixelSize: histRoot.smallPx
             }
 
-            // Row 1: Mode selector + Date field with -1d / Today / +1d quick steppers
+            // Row 1: Mode + Category + Date
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 4
 
                 QQC2.ComboBox {
                     id: modeCombo
-                    Layout.preferredWidth: 118
+                    Layout.preferredWidth: 106
+                    font.pixelSize: histRoot.smallPx
                     model: [
                         { value: "timer", text: histRoot.appletRoot.t("modeTimer") },
                         { value: "pomodoro", text: histRoot.appletRoot.t("modePomodoro") },
@@ -264,29 +323,35 @@ ColumnLayout {
                     onActivated: histRoot.formMode = currentValue
                 }
 
+                QQC2.ComboBox {
+                    id: formCatCombo
+                    Layout.preferredWidth: 118
+                    font.pixelSize: histRoot.smallPx
+                    model: histRoot.formCategoryOptions
+                    textRole: "text"
+                    valueRole: "value"
+                    onActivated: histRoot.formCategory = currentValue
+                }
+
                 QQC2.TextField {
                     id: dayInput
                     Layout.fillWidth: true
                     placeholderText: "YYYY-MM-DD"
                     text: histRoot.formDay
+                    font.pixelSize: histRoot.smallPx
                     font.features: ({ "tnum": 1 })
                 }
 
                 PlasmaComponents.ToolButton {
                     text: "-1d"
-                    implicitWidth: 30
+                    font.pixelSize: histRoot.smallPx
                     onClicked: dayInput.text = Store.shiftDayKey(dayInput.text, -1)
                 }
 
                 PlasmaComponents.ToolButton {
                     text: histRoot.appletRoot.t("histTodayBtn")
+                    font.pixelSize: histRoot.smallPx
                     onClicked: dayInput.text = Store.dateToKey(new Date())
-                }
-
-                PlasmaComponents.ToolButton {
-                    text: "+1d"
-                    implicitWidth: 30
-                    onClicked: dayInput.text = Store.shiftDayKey(dayInput.text, 1)
                 }
             }
 
@@ -303,7 +368,7 @@ ColumnLayout {
                 }
                 PlasmaComponents.Label {
                     text: histRoot.appletRoot.t("histMinShort")
-                    font: Kirigami.Theme.smallFont
+                    font.pixelSize: histRoot.smallPx
                 }
 
                 PlasmaComponents.SpinBox {
@@ -314,15 +379,13 @@ ColumnLayout {
                 }
                 PlasmaComponents.Label {
                     text: histRoot.appletRoot.t("histSecShort")
-                    font: Kirigami.Theme.smallFont
+                    font.pixelSize: histRoot.smallPx
                 }
 
                 Item { Layout.fillWidth: true }
 
                 PlasmaComponents.ToolButton {
                     icon.name: "dialog-cancel"
-                    PlasmaComponents.ToolTip.text: histRoot.appletRoot.t("histCancelBtn")
-                    PlasmaComponents.ToolTip.visible: hovered
                     onClicked: {
                         histRoot.editorOpen = false;
                         histRoot.editingOrigIndex = -1;
@@ -332,6 +395,7 @@ ColumnLayout {
                 PlasmaComponents.Button {
                     icon.name: "document-save"
                     text: histRoot.appletRoot.t("histSaveBtn")
+                    font.pixelSize: histRoot.smallPx
                     onClicked: histRoot.saveEditorForm()
                 }
             }
@@ -358,7 +422,7 @@ ColumnLayout {
             delegate: Rectangle {
                 required property var modelData
                 width: historyListView.width - (historyListView.contentHeight > historyListView.height ? 10 : 0)
-                height: 36
+                height: Math.max(36, Math.round(34 * histRoot.fs))
                 radius: Kirigami.Units.cornerRadius
                 color: (histRoot.editorOpen && histRoot.editingOrigIndex === modelData.origIndex)
                     ? Qt.alpha(Kirigami.Theme.highlightColor, 0.18)
@@ -372,7 +436,7 @@ ColumnLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 8
                     anchors.rightMargin: 4
-                    spacing: 8
+                    spacing: 6
 
                     Kirigami.Icon {
                         Layout.preferredWidth: 16
@@ -383,30 +447,30 @@ ColumnLayout {
                     PlasmaComponents.Label {
                         text: modelData.day
                         font.features: ({ "tnum": 1 })
-                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                        opacity: 0.82
+                        font.pixelSize: histRoot.smallPx
+                        opacity: 0.85
                     }
 
                     PlasmaComponents.Label {
                         Layout.fillWidth: true
-                        text: histRoot.modeDisplayName(modelData.mode)
+                        text: histRoot.modeDisplayName(modelData.mode) + " · "
+                            + Store.getCategoryName(histRoot.appletRoot.categoriesList, modelData.cat, histRoot.appletRoot.t("uncategorized"))
                         elide: Text.ElideRight
-                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                        opacity: 0.72
+                        font.pixelSize: histRoot.smallPx
+                        opacity: 0.75
                     }
 
                     PlasmaComponents.Label {
                         text: Engine.formatDuration(modelData.sec, false)
                         font.features: ({ "tnum": 1 })
                         font.weight: Font.Bold
+                        font.pixelSize: histRoot.basePx
                     }
 
                     PlasmaComponents.ToolButton {
                         icon.name: "document-edit"
                         implicitWidth: 26
                         implicitHeight: 26
-                        PlasmaComponents.ToolTip.text: histRoot.appletRoot.t("histEditTitle")
-                        PlasmaComponents.ToolTip.visible: hovered
                         onClicked: histRoot.openEditForm(modelData)
                     }
 
@@ -414,15 +478,12 @@ ColumnLayout {
                         icon.name: "edit-delete-remove"
                         implicitWidth: 26
                         implicitHeight: 26
-                        PlasmaComponents.ToolTip.text: histRoot.appletRoot.t("removePreset")
-                        PlasmaComponents.ToolTip.visible: hovered
                         onClicked: histRoot.removeEntry(modelData.origIndex)
                     }
                 }
             }
         }
 
-        // Empty state placeholder
         PlasmaComponents.Label {
             anchors.centerIn: parent
             width: parent.width - Kirigami.Units.largeSpacing * 2
@@ -431,7 +492,7 @@ ColumnLayout {
             visible: histRoot.sessionRows.length === 0
             text: histRoot.appletRoot.t("histEmpty")
             opacity: 0.65
-            font: Kirigami.Theme.smallFont
+            font.pixelSize: histRoot.smallPx
         }
     }
 }

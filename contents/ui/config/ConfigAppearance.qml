@@ -36,6 +36,9 @@ KCMUtils.SimpleKCM {
     property alias cfg_windowTimeBold: winTimeBoldCheck.checked
     property string cfg_windowTimeColor: ""
 
+    // Hub View typography
+    property alias cfg_hubFontScale: hubFontScaleSpin.value
+
     property string activeColorTarget: ""
 
     function t(key) {
@@ -104,7 +107,8 @@ KCMUtils.SimpleKCM {
 
         QQC2.CheckBox {
             id: panelRingCheck
-            Kirigami.FormData.label: cfgAppear.t("cfgPanelIconRing")
+            Kirigami.FormData.label: cfgAppear.t("cfgItemClockIcon") + ":"
+            text: cfgAppear.t("cfgClockRingShort")
         }
 
         QQC2.SpinBox {
@@ -180,7 +184,7 @@ KCMUtils.SimpleKCM {
 
         QQC2.CheckBox {
             id: panelTimeBoldCheck
-            Kirigami.FormData.label: cfgAppear.t("cfgTimeBold")
+            text: cfgAppear.t("cfgBoldShort")
         }
 
         ColorPickerRow {
@@ -251,7 +255,7 @@ KCMUtils.SimpleKCM {
 
         QQC2.CheckBox {
             id: winTimeBoldCheck
-            Kirigami.FormData.label: cfgAppear.t("cfgTimeBold")
+            text: cfgAppear.t("cfgBoldShort")
         }
 
         ColorPickerRow {
@@ -260,6 +264,20 @@ KCMUtils.SimpleKCM {
             fallbackColor: Kirigami.Theme.textColor
             onPickRequested: cfgAppear.openPickerFor("winTime", cfgAppear.cfg_windowTimeColor)
             onResetRequested: cfgAppear.cfg_windowTimeColor = ""
+        }
+
+        // ==================== HUB TYPOGRAPHY ====================
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgAppear.t("cfgHubStyleSection")
+        }
+
+        QQC2.SpinBox {
+            id: hubFontScaleSpin
+            from: 75
+            to: 145
+            stepSize: 5
+            Kirigami.FormData.label: cfgAppear.t("cfgHubFontScale")
         }
     }
 }

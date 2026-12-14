@@ -61,7 +61,11 @@ KCMUtils.SimpleKCM {
     property bool cfg_playSoundOnFinish: true
     property string cfg_soundPath: "/usr/share/sounds/freedesktop/stereo/complete.oga"
     property bool cfg_sendNotifications: true
+    property bool cfg_notifyStreakBroken: true
+    property bool cfg_notifyCategoryRecord: true
+    property bool cfg_notifyGlobalRecord: true
     property bool cfg_registerAppLauncher: false
+    property int cfg_hubFontScale: 100
 
     property string cfg_defaultMode: "timer"
     property int cfg_lastTimerSeconds: 1500
@@ -76,6 +80,12 @@ KCMUtils.SimpleKCM {
     property int cfg_flowRatio: 5
     property int cfg_fixedBreakMinutes: 5
     property bool cfg_autoStartBreak: false
+    property string cfg_stopwatchSavePolicy: "all"
+    property int cfg_stopwatchMinSaveMinutes: 5
+    property string cfg_countdownSavePolicy: "all"
+    property int cfg_countdownMinSaveMinutes: 5
+    property string cfg_activeCategoryId: ""
+    property string cfg_categoriesJson: "[]"
 
     property string cfg_timerPresetsJson: "[900,1500,2700,3600]"
     property string cfg_pomodoroPresetsJson: "[{\"focus\":25,\"brk\":5},{\"focus\":30,\"brk\":5},{\"focus\":50,\"brk\":10},{\"focus\":90,\"brk\":20}]"
@@ -93,6 +103,9 @@ KCMUtils.SimpleKCM {
     property int cfg_chartProjectionDays: 5
     property string cfg_chartFitMode: "linear"
     property string cfg_chartMetric: "minutes"
+    property string cfg_chartGranularity: "auto"
+    property string cfg_lastStreaksCategory: "__all__"
+    property string cfg_lastHistoryCategory: "__all__"
 
     property bool cfg_hubShowTimer: true
     property bool cfg_hubShowPomodoro: true
@@ -137,6 +150,7 @@ KCMUtils.SimpleKCM {
         }
         obj.timerPresetsJson = cfg_timerPresetsJson;
         obj.pomodoroPresetsJson = cfg_pomodoroPresetsJson;
+        obj.categoriesJson = cfg_categoriesJson;
         obj.sessionsHistoryJson = cfg_sessionsHistoryJson;
         obj.recordsJson = cfg_recordsJson;
         return obj;
@@ -163,6 +177,9 @@ KCMUtils.SimpleKCM {
             }
             if (Array.isArray(sec.presets.pomodoroPresets) && sec.presets.pomodoroPresets.length > 0) {
                 cfg_pomodoroPresetsJson = JSON.stringify(sec.presets.pomodoroPresets);
+            }
+            if (Array.isArray(sec.presets.categories) && sec.presets.categories.length > 0) {
+                cfg_categoriesJson = JSON.stringify(sec.presets.categories);
             }
         }
 
@@ -369,7 +386,12 @@ KCMUtils.SimpleKCM {
                     id: impPresetsCheck
                     visible: cfgBackup.detectedInfo !== null && cfgBackup.detectedInfo.hasPresets
                     text: cfgBackup.detectedInfo
-                        ? cfgBackup.t("cfgDetectedPresets", cfgBackup.detectedInfo.timerCount, cfgBackup.detectedInfo.pomoCount)
+                        ? cfgBackup.t(
+                            "cfgDetectedPresets",
+                            cfgBackup.detectedInfo.timerCount,
+                            cfgBackup.detectedInfo.pomoCount,
+                            cfgBackup.detectedInfo.catCount || 0
+                        )
                         : ""
                 }
 

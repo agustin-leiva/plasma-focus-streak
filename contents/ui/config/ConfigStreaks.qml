@@ -26,15 +26,27 @@ KCMUtils.SimpleKCM {
     property alias cfg_chartWindowDays: windowSpin.value
     property alias cfg_chartProjectionDays: projSpin.value
     property string cfg_chartFitMode: "auto"
+    property string cfg_chartGranularity: "auto"
 
     property string cfg_sessionsHistoryJson: "[]"
     property string cfg_recordsJson: "{\"stopwatchMaxSec\":0,\"bestStreakTimer\":0,\"bestStreakPomodoro\":0,\"bestStreakStopwatch\":0,\"bestStreakAll\":0}"
 
+    property string cfg_language: "auto"
+
     function t(key) {
-        return I18n.tr(key, Plasmoid.configuration.language || "auto");
+        var lang = cfg_language;
+        if (lang === "auto" && typeof Plasmoid !== "undefined" && Plasmoid && Plasmoid.configuration) {
+            lang = Plasmoid.configuration.language || "auto";
+        }
+        return I18n.tr(key, lang);
     }
 
     Kirigami.FormLayout {
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgStreaks.t("cfgSectionStreakRules")
+        }
+
         // Timer streak rule
         QQC2.ComboBox {
             Kirigami.FormData.label: cfgStreaks.t("cfgTimerRule")
@@ -62,10 +74,6 @@ KCMUtils.SimpleKCM {
             to: 30
             visible: cfgStreaks.cfg_timerStreakRule === "sessions"
             Kirigami.FormData.label: cfgStreaks.t("cfgMinSessions")
-        }
-
-        Kirigami.Separator {
-            Kirigami.FormData.isSection: true
         }
 
         // Pomodoro streak rule
@@ -97,10 +105,6 @@ KCMUtils.SimpleKCM {
             Kirigami.FormData.label: cfgStreaks.t("cfgMinMinutes")
         }
 
-        Kirigami.Separator {
-            Kirigami.FormData.isSection: true
-        }
-
         // Stopwatch streak rule (extended continuous focus vs daily minutes)
         QQC2.ComboBox {
             Kirigami.FormData.label: cfgStreaks.t("cfgStopwatchRule")
@@ -130,11 +134,25 @@ KCMUtils.SimpleKCM {
             Kirigami.FormData.label: cfgStreaks.t("cfgMinMinutes")
         }
 
+        // Forecast chart settings
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgStreaks.t("cfgSectionForecastChart")
         }
 
-        // Forecast chart settings
+        QQC2.ComboBox {
+            Kirigami.FormData.label: cfgStreaks.t("cfgChartGranularity")
+            model: [
+                { value: "auto", text: cfgStreaks.t("granAuto") },
+                { value: "daily", text: cfgStreaks.t("granDaily") },
+                { value: "session", text: cfgStreaks.t("granSession") }
+            ]
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: cfgStreaks.cfg_chartGranularity === "daily" ? 1 : (cfgStreaks.cfg_chartGranularity === "session" ? 2 : 0)
+            onActivated: cfgStreaks.cfg_chartGranularity = currentValue
+        }
+
         QQC2.SpinBox {
             id: windowSpin
             from: 7
@@ -164,6 +182,7 @@ KCMUtils.SimpleKCM {
 
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgStreaks.t("cfgSectionHistoryTools")
         }
 
         QQC2.Button {

@@ -143,8 +143,20 @@
     <entry name="sendNotifications" type="Bool">
       <default>true</default>
     </entry>
+    <entry name="notifyStreakBroken" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="notifyCategoryRecord" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="notifyGlobalRecord" type="Bool">
+      <default>true</default>
+    </entry>
     <entry name="registerAppLauncher" type="Bool">
       <default>false</default>
+    </entry>
+    <entry name="hubFontScale" type="Int">
+      <default>100</default>
     </entry>
   </group>
 
@@ -187,6 +199,24 @@
     </entry>
     <entry name="autoStartBreak" type="Bool">
       <default>false</default>
+    </entry>
+    <entry name="stopwatchSavePolicy" type="String">
+      <default>all</default>
+    </entry>
+    <entry name="stopwatchMinSaveMinutes" type="Int">
+      <default>5</default>
+    </entry>
+    <entry name="countdownSavePolicy" type="String">
+      <default>all</default>
+    </entry>
+    <entry name="countdownMinSaveMinutes" type="Int">
+      <default>5</default>
+    </entry>
+    <entry name="activeCategoryId" type="String">
+      <default></default>
+    </entry>
+    <entry name="categoriesJson" type="String">
+      <default>[{"id":"study","name":"Study / Estudio","timerPresets":[1500,2700,3600],"pomodoroPresets":[{"focus":30,"brk":5},{"focus":50,"brk":10}]},{"id":"coding","name":"Coding / Programación","timerPresets":[1800,3600,5400],"pomodoroPresets":[{"focus":50,"brk":10},{"focus":90,"brk":20}]},{"id":"reading","name":"Reading / Lectura","timerPresets":[1200,1800,2700],"pomodoroPresets":[{"focus":25,"brk":5},{"focus":45,"brk":10}]},{"id":"practice","name":"Practice / Práctica","timerPresets":[900,1800,3600],"pomodoroPresets":[{"focus":25,"brk":5},{"focus":40,"brk":10}]},{"id":"project","name":"Project / Proyecto","timerPresets":[2700,3600,5400],"pomodoroPresets":[{"focus":50,"brk":10},{"focus":90,"brk":15}]}]</default>
     </entry>
     <entry name="timerPresetsJson" type="String">
       <default>[900,1500,2700,3600]</default>
@@ -235,6 +265,15 @@
     </entry>
     <entry name="chartMetric" type="String">
       <default>minutes</default>
+    </entry>
+    <entry name="chartGranularity" type="String">
+      <default>auto</default>
+    </entry>
+    <entry name="lastStreaksCategory" type="String">
+      <default>__all__</default>
+    </entry>
+    <entry name="lastHistoryCategory" type="String">
+      <default>__all__</default>
     </entry>
     <entry name="hubShowTimer" type="Bool">
       <default>true</default>

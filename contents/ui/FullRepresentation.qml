@@ -16,13 +16,14 @@ PlasmaExtras.Representation {
     required property var appletRoot
 
     readonly property bool isHub: appletRoot.showHubView
-    // Hide top toolbar when Minimal view shrinks unless user opted to keep it
     readonly property bool hideToolbar: !isHub && (width < 210 || height < 180) && !Plasmoid.configuration.keepToolbarOnShrink
     readonly property bool numberOnlyStage: !isHub && (width < 175 || height < 135)
     clip: true
 
     property bool readyForResizeSave: false
     property bool switchingView: false
+    property int lastStableMinimalW: 0
+    property int lastStableMinimalH: 0
     property string pinToastIconName: "window-pin"
 
     function togglePinWithFeedback() {
@@ -30,6 +31,31 @@ PlasmaExtras.Representation {
         appletRoot.pinned = nextPinned;
         pinToastIconName = nextPinned ? "window-pin" : "window-unpin";
         pinToastAnim.restart();
+    }
+
+    // Safely switches between Minimal and Hub while preserving even ultra-small Minimal dimensions
+    function requestHubViewChange(nextHub) {
+        if (nextHub === appletRoot.showHubView) return;
+        switchingView = true;
+        saveSizeTimer.stop();
+        if (!appletRoot.showHubView && readyForResizeSave) {
+            var curW = Math.round(fullRoot.width);
+            var curH = Math.round(fullRoot.height);
+            if (curW >= 16 && curH >= 10) {
+                lastStableMinimalW = curW;
+                lastStableMinimalH = curH;
+                Plasmoid.configuration.minimalWidth = curW;
+                Plasmoid.configuration.minimalHeight = curH;
+            }
+        } else if (appletRoot.showHubView && readyForResizeSave) {
+            var curHW = Math.round(fullRoot.width);
+            var curHH = Math.round(fullRoot.height);
+            if (curHW >= Kirigami.Units.gridUnit * 17 && curHH >= Kirigami.Units.gridUnit * 15) {
+                Plasmoid.configuration.hubWidth = curHW;
+                Plasmoid.configuration.hubHeight = curHH;
+            }
+        }
+        appletRoot.showHubView = nextHub;
     }
 
     readonly property int minimalPresetW: {
@@ -50,7 +76,7 @@ PlasmaExtras.Representation {
         var p = Plasmoid.configuration.hubSizePreset || Plasmoid.configuration.popupSizePreset || "normal";
         if (p === "compact") return Kirigami.Units.gridUnit * 19;
         if (p === "large") return Kirigami.Units.gridUnit * 27;
-        return Kirigami.Units.gridUnit * 22;
+        return Kirigami.Units.gridUnit * 23;
     }
 
     readonly property int hubPresetH: {
@@ -65,9 +91,9 @@ PlasmaExtras.Representation {
     readonly property int targetHubW: Plasmoid.configuration.hubWidth > 0 ? Plasmoid.configuration.hubWidth : hubPresetW
     readonly property int targetHubH: Plasmoid.configuration.hubHeight > 0 ? Plasmoid.configuration.hubHeight : hubPresetH
 
-    // Allow Minimal view to shrink down to a sleek bar-only or number-only strip (~60x26), while keeping Hub readable
-    Layout.minimumWidth: isHub ? (Kirigami.Units.gridUnit * 17) : Math.round(Kirigami.Units.gridUnit * 3.5)
-    Layout.minimumHeight: isHub ? (Kirigami.Units.gridUnit * 15) : Math.round(Kirigami.Units.gridUnit * 1.5)
+    // Ultra-low Minimal floor (16x10 px!) so shrinking Minimal down to hide items always saves and restores cleanly
+    Layout.minimumWidth: isHub ? (Kirigami.Units.gridUnit * 17) : 16
+    Layout.minimumHeight: isHub ? (Kirigami.Units.gridUnit * 15) : 10
     Layout.preferredWidth: isHub ? targetHubW : targetMinimalW
     Layout.preferredHeight: isHub ? targetHubH : targetMinimalH
 
@@ -75,10 +101,11 @@ PlasmaExtras.Representation {
         appletRoot.historyArr,
         appletRoot.recordsObj,
         appletRoot.currentMode,
-        appletRoot.streakRulesCfg
+        appletRoot.streakRulesCfg,
+        appletRoot.activeCatId !== "" ? appletRoot.activeCatId : "__all__",
+        appletRoot.categoriesList
     )
 
-    // True when hosted inside its own popup dialog (clicked from panel bar) or standalone plasmawindowed window
     function ownsPopupWindow() {
         var win = Window.window;
         if (!win) return false;
@@ -87,19 +114,28 @@ PlasmaExtras.Representation {
         return (win.width < scrW * 0.92 || win.height < scrH * 0.92);
     }
 
-    function applyTargetWindowSize() {
-        switchingView = true;
+    function applyWindowResizePass() {
         var tw = isHub ? targetHubW : targetMinimalW;
         var th = isHub ? targetHubH : targetMinimalH;
         if (ownsPopupWindow()) {
             var win = Window.window;
             var padW = Math.max(0, win.width - fullRoot.width);
             var padH = Math.max(0, win.height - fullRoot.height);
-            win.minimumWidth = fullRoot.Layout.minimumWidth + padW;
-            win.minimumHeight = fullRoot.Layout.minimumHeight + padH;
-            win.width = tw + padW;
-            win.height = th + padH;
+            var minW = isHub ? (Kirigami.Units.gridUnit * 17) : 16;
+            var minH = isHub ? (Kirigami.Units.gridUnit * 15) : 10;
+            win.minimumWidth = minW + padW;
+            win.minimumHeight = minH + padH;
+            win.width = Math.max(minW, tw) + padW;
+            win.height = Math.max(minH, th) + padH;
         }
+    }
+
+    function applyTargetWindowSize() {
+        switchingView = true;
+        saveSizeTimer.stop();
+        applyWindowResizePass();
+        // Second pass after HubView Loader unloads and AppletPopup C++ updates its minimumSize constraints
+        postResizePassTimer.restart();
         switchGuardTimer.restart();
     }
 
@@ -108,24 +144,36 @@ PlasmaExtras.Representation {
     }
 
     onIsHubChanged: {
+        if (isHub && !switchingView && lastStableMinimalW >= 16 && lastStableMinimalH >= 10) {
+            Plasmoid.configuration.minimalWidth = lastStableMinimalW;
+            Plasmoid.configuration.minimalHeight = lastStableMinimalH;
+        }
         applyTargetWindowSize();
     }
 
     onWidthChanged: {
         if (readyForResizeSave && !switchingView) {
+            if (!isHub && width >= 16 && height >= 10) {
+                lastStableMinimalW = Math.round(width);
+                lastStableMinimalH = Math.round(height);
+            }
             saveSizeTimer.restart();
         }
     }
 
     onHeightChanged: {
         if (readyForResizeSave && !switchingView) {
+            if (!isHub && width >= 16 && height >= 10) {
+                lastStableMinimalW = Math.round(width);
+                lastStableMinimalH = Math.round(height);
+            }
             saveSizeTimer.restart();
         }
     }
 
     Timer {
         id: initTimer
-        interval: 120
+        interval: 100
         repeat: false
         onTriggered: {
             fullRoot.applyTargetWindowSize();
@@ -134,29 +182,41 @@ PlasmaExtras.Representation {
     }
 
     Timer {
-        id: switchGuardTimer
-        interval: 180
+        id: postResizePassTimer
+        interval: 55
         repeat: false
         onTriggered: {
+            fullRoot.applyWindowResizePass();
+        }
+    }
+
+    Timer {
+        id: switchGuardTimer
+        interval: 280
+        repeat: false
+        onTriggered: {
+            fullRoot.applyWindowResizePass();
             fullRoot.switchingView = false;
         }
     }
 
     Timer {
         id: saveSizeTimer
-        interval: 220
+        interval: 200
         repeat: false
         onTriggered: {
             if (fullRoot.switchingView || !fullRoot.readyForResizeSave) return;
             var w = Math.round(fullRoot.width);
             var h = Math.round(fullRoot.height);
-            if (w < 45 || h < 20) return;
+            if (w < 16 || h < 10) return;
             if (fullRoot.isHub) {
                 if (w >= fullRoot.Layout.minimumWidth && h >= fullRoot.Layout.minimumHeight) {
                     Plasmoid.configuration.hubWidth = w;
                     Plasmoid.configuration.hubHeight = h;
                 }
             } else {
+                fullRoot.lastStableMinimalW = w;
+                fullRoot.lastStableMinimalH = h;
                 Plasmoid.configuration.minimalWidth = w;
                 Plasmoid.configuration.minimalHeight = h;
             }
@@ -177,6 +237,8 @@ PlasmaExtras.Representation {
             Plasmoid.configuration.hubHeight = 0;
             Plasmoid.configuration.hubSizePreset = next;
         } else {
+            lastStableMinimalW = 0;
+            lastStableMinimalH = 0;
             Plasmoid.configuration.minimalWidth = 0;
             Plasmoid.configuration.minimalHeight = 0;
             Plasmoid.configuration.minimalSizePreset = next;
@@ -195,7 +257,6 @@ PlasmaExtras.Representation {
         }
     }
 
-    // Momentary Pin / Unpin icon badge (triggered ONLY when pinning/unpinning via double-click)
     Rectangle {
         id: pinToastBadge
         readonly property int badgeDim: Math.max(22, Math.min(52, Math.round(Math.min(fullRoot.width, fullRoot.height) * 0.65)))
@@ -236,8 +297,7 @@ PlasmaExtras.Representation {
         }
     }
 
-    // Right-click handler inside the popup/window (intercepts press so Plasma does not show the bar's context menu,
-    // while keeping left-clicks and scroll wheel completely untouched for inner controls).
+    // Right-click handler inside the popup/window
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.RightButton
@@ -247,6 +307,7 @@ PlasmaExtras.Representation {
             if (mouse.button === Qt.RightButton) {
                 mouse.accepted = true;
                 if (popupContextMenu.opened || popupContextMenu.visible || (Date.now() - popupContextMenu.lastClosedAtMs) < 180) {
+                    categoryCascadePopup.close();
                     popupContextMenu.close();
                     return;
                 }
@@ -262,7 +323,10 @@ PlasmaExtras.Representation {
         property string iconName: ""
         property bool checkableRow: false
         property bool checkedRow: false
+        property bool hasSubmenuArrow: false
+        property bool closeMenuOnClick: true
         signal activated()
+        signal rowHovered(real rowY)
 
         Layout.fillWidth: true
         visible: true
@@ -272,6 +336,13 @@ PlasmaExtras.Representation {
         rightPadding: 14
         topPadding: 4
         bottomPadding: 4
+
+        onHoveredChanged: {
+            if (hovered) {
+                var posInPopup = rowItem.mapToItem(popupContextMenu.contentItem, 0, 0);
+                rowItem.rowHovered(posInPopup.y);
+            }
+        }
 
         contentItem: RowLayout {
             spacing: 8
@@ -292,6 +363,13 @@ PlasmaExtras.Representation {
                 font: Kirigami.Theme.defaultFont
                 color: Kirigami.Theme.textColor
             }
+
+            PlasmaComponents.Label {
+                visible: rowItem.hasSubmenuArrow
+                text: "▸"
+                opacity: 0.75
+                color: Kirigami.Theme.textColor
+            }
         }
 
         background: Rectangle {
@@ -302,7 +380,10 @@ PlasmaExtras.Representation {
         }
 
         onClicked: {
-            popupContextMenu.close();
+            if (rowItem.closeMenuOnClick) {
+                categoryCascadePopup.close();
+                popupContextMenu.close();
+            }
             rowItem.activated();
         }
     }
@@ -313,6 +394,87 @@ PlasmaExtras.Representation {
         Layout.bottomMargin: 3
         height: 1
         color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
+    }
+
+    // Cascading hover submenu for selecting Categories inside the window right-click menu
+    QQC2.Popup {
+        id: categoryCascadePopup
+        popupType: QQC2.Popup.Window
+        modal: false
+        focus: false
+        closePolicy: QQC2.Popup.CloseOnEscape
+        padding: 6
+
+        readonly property int maxSubH: 280
+        width: 200
+        height: Math.min(catSubCol.implicitHeight + topPadding + bottomPadding, maxSubH)
+
+        background: Rectangle {
+            radius: Kirigami.Units.cornerRadius
+            color: Kirigami.Theme.backgroundColor
+            border.width: 1
+            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.24)
+        }
+
+        contentItem: Flickable {
+            id: catSubFlick
+            clip: true
+            contentWidth: width
+            contentHeight: catSubCol.implicitHeight
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+
+            QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                policy: catSubFlick.contentHeight > catSubFlick.height ? QQC2.ScrollBar.AlwaysOn : QQC2.ScrollBar.AsNeeded
+            }
+
+            WheelHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                onWheel: function(event) {
+                    var maxScroll = Math.max(0, catSubFlick.contentHeight - catSubFlick.height);
+                    if (maxScroll <= 0) return;
+                    var dy = event.pixelDelta.y !== 0 ? event.pixelDelta.y : (event.angleDelta.y / 120.0) * 38;
+                    catSubFlick.contentY = Math.max(0, Math.min(maxScroll, catSubFlick.contentY - dy));
+                    event.accepted = true;
+                }
+            }
+
+            ColumnLayout {
+                id: catSubCol
+                width: catSubFlick.width - (catSubFlick.contentHeight > catSubFlick.height ? 10 : 0)
+                spacing: 2
+
+                PopupMenuRow {
+                    text: fullRoot.appletRoot.t("uncategorized")
+                    checkableRow: true
+                    checkedRow: fullRoot.appletRoot.activeCatId === ""
+                    closeMenuOnClick: false
+                    onActivated: {
+                        fullRoot.appletRoot.selectCategory("");
+                        categoryCascadePopup.close();
+                    }
+                }
+
+                PopupMenuDivider {
+                    visible: fullRoot.appletRoot.categoriesList.length > 0
+                }
+
+                Repeater {
+                    model: fullRoot.appletRoot.categoriesList
+                    delegate: PopupMenuRow {
+                        required property var modelData
+                        text: modelData.name
+                        checkableRow: true
+                        checkedRow: fullRoot.appletRoot.activeCatId === modelData.id
+                        closeMenuOnClick: false
+                        onActivated: {
+                            fullRoot.appletRoot.selectCategory(modelData.id);
+                            categoryCascadePopup.close();
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // Independent Wayland popup window with deterministic height cap + mouse-wheel / touchpad / scrollbar scrolling
@@ -326,8 +488,8 @@ PlasmaExtras.Representation {
 
         property double lastClosedAtMs: 0
 
-        readonly property int maxMenuHeight: Math.max(220, Math.min(380, (Screen.desktopAvailableHeight || Screen.height || 768) - 140))
-        width: Math.max(210, Math.min(320, menuColumn.implicitWidth + leftPadding + rightPadding + 16))
+        readonly property int maxMenuHeight: Math.max(220, Math.min(390, (Screen.desktopAvailableHeight || Screen.height || 768) - 140))
+        width: Math.max(220, Math.min(330, menuColumn.implicitWidth + leftPadding + rightPadding + 16))
         height: Math.min(menuColumn.implicitHeight + topPadding + bottomPadding, maxMenuHeight)
 
         onAboutToShow: {
@@ -335,6 +497,7 @@ PlasmaExtras.Representation {
         }
 
         onClosed: {
+            categoryCascadePopup.close();
             lastClosedAtMs = Date.now();
         }
 
@@ -353,7 +516,6 @@ PlasmaExtras.Representation {
             interactive: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
 
-            // Second right-click directly over the open menu closes it cleanly
             MouseArea {
                 anchors.fill: parent
                 z: 99
@@ -362,6 +524,7 @@ PlasmaExtras.Representation {
                 onPressed: function(mouse) {
                     if (mouse.button === Qt.RightButton) {
                         mouse.accepted = true;
+                        categoryCascadePopup.close();
                         popupContextMenu.close();
                     }
                 }
@@ -392,7 +555,7 @@ PlasmaExtras.Representation {
                 width: menuFlick.width - (menuFlick.contentHeight > menuFlick.height ? 10 : 0)
                 spacing: 2
 
-                // 1. Session controls (always accessible even when hidden in tiny Minimal mode)
+                // 1. Session controls
                 PopupMenuRow {
                     text: fullRoot.appletRoot.running
                         ? (fullRoot.appletRoot.canPauseCurrent ? fullRoot.appletRoot.t("pause") : fullRoot.appletRoot.t("stopAndSave"))
@@ -400,6 +563,7 @@ PlasmaExtras.Representation {
                     iconName: fullRoot.appletRoot.running
                         ? (fullRoot.appletRoot.canPauseCurrent ? "media-playback-pause" : "media-playback-stop")
                         : "media-playback-start"
+                    onRowHovered: categoryCascadePopup.close()
                     onActivated: fullRoot.appletRoot.togglePlayPauseOrStop()
                 }
 
@@ -408,6 +572,7 @@ PlasmaExtras.Representation {
                     iconName: fullRoot.appletRoot.inBreakPhase ? "media-skip-forward" : "document-save"
                     visible: (fullRoot.appletRoot.running || fullRoot.appletRoot.paused)
                              && (fullRoot.appletRoot.canPauseCurrent || fullRoot.appletRoot.inBreakPhase)
+                    onRowHovered: categoryCascadePopup.close()
                     onActivated: fullRoot.appletRoot.inBreakPhase
                         ? fullRoot.appletRoot.dismissBreak()
                         : fullRoot.appletRoot.stopAndSaveSession()
@@ -417,16 +582,18 @@ PlasmaExtras.Representation {
                     text: fullRoot.appletRoot.t("reset")
                     iconName: "edit-reset"
                     visible: fullRoot.appletRoot.running || fullRoot.appletRoot.paused || fullRoot.appletRoot.currentElapsedSec > 0
+                    onRowHovered: categoryCascadePopup.close()
                     onActivated: fullRoot.appletRoot.resetSessionWithoutSaving()
                 }
 
                 PopupMenuDivider {}
 
-                // 2. Window & view controls (only inside the popup/window menu, NOT on the panel bar menu)
+                // 2. Window & view controls
                 PopupMenuRow {
                     text: fullRoot.appletRoot.t("homeTooltip")
                     iconName: fullRoot.appletRoot.showHubView ? "chronometer" : "go-home"
-                    onActivated: fullRoot.appletRoot.showHubView = !fullRoot.appletRoot.showHubView
+                    onRowHovered: categoryCascadePopup.close()
+                    onActivated: fullRoot.requestHubViewChange(!fullRoot.appletRoot.showHubView)
                 }
 
                 PopupMenuRow {
@@ -436,12 +603,14 @@ PlasmaExtras.Representation {
                     iconName: Plasmoid.configuration.showClockAnimation ? "view-hidden" : "view-visible"
                     checkableRow: true
                     checkedRow: Plasmoid.configuration.showClockAnimation
+                    onRowHovered: categoryCascadePopup.close()
                     onActivated: Plasmoid.configuration.showClockAnimation = !Plasmoid.configuration.showClockAnimation
                 }
 
                 PopupMenuRow {
                     text: fullRoot.appletRoot.t("sizeTooltip", fullRoot.currentPresetName())
                     iconName: "transform-scale"
+                    onRowHovered: categoryCascadePopup.close()
                     onActivated: fullRoot.cycleSizePreset()
                 }
 
@@ -450,21 +619,24 @@ PlasmaExtras.Representation {
                     iconName: "window-pin"
                     checkableRow: true
                     checkedRow: fullRoot.appletRoot.pinned
+                    onRowHovered: categoryCascadePopup.close()
                     onActivated: fullRoot.appletRoot.pinned = !fullRoot.appletRoot.pinned
                 }
 
                 PopupMenuRow {
                     text: fullRoot.appletRoot.t("settingsTooltip")
                     iconName: "configure"
+                    onRowHovered: categoryCascadePopup.close()
                     onActivated: Plasmoid.internalAction("configure").trigger()
                 }
 
                 PopupMenuDivider {}
 
-                // 3. Same quick-start mode & preset items shown when right-clicking the panel bar element
+                // 3. Quick-start Stopwatch + Indented Break + Hover Category Submenu + Category-specific Presets
                 PopupMenuRow {
                     text: fullRoot.appletRoot.t("ctxStartStopwatch")
                     iconName: "chronometer"
+                    onRowHovered: categoryCascadePopup.close()
                     onActivated: fullRoot.appletRoot.startStopwatch()
                 }
 
@@ -473,7 +645,31 @@ PlasmaExtras.Representation {
                     visible: fullRoot.appletRoot.stopwatchBreakEnabled
                     enabled: fullRoot.appletRoot.stopwatchMenuBreakSec > 0
                     opacity: enabled ? 0.92 : 0.55
+                    onRowHovered: categoryCascadePopup.close()
                     onActivated: fullRoot.appletRoot.triggerStopwatchMenuBreak()
+                }
+
+                PopupMenuRow {
+                    text: fullRoot.appletRoot.t("categoryMenu", fullRoot.appletRoot.activeCatName)
+                    iconName: "tag"
+                    hasSubmenuArrow: true
+                    closeMenuOnClick: false
+                    onRowHovered: function(ry) {
+                        categoryCascadePopup.x = popupContextMenu.x + popupContextMenu.width - 4;
+                        categoryCascadePopup.y = popupContextMenu.y + ry;
+                        if (!categoryCascadePopup.opened) {
+                            categoryCascadePopup.open();
+                        }
+                    }
+                    onActivated: {
+                        if (categoryCascadePopup.opened) {
+                            categoryCascadePopup.close();
+                        } else {
+                            categoryCascadePopup.x = popupContextMenu.x + popupContextMenu.width - 4;
+                            categoryCascadePopup.y = popupContextMenu.y + 120;
+                            categoryCascadePopup.open();
+                        }
+                    }
                 }
 
                 PopupMenuDivider {}
@@ -483,6 +679,7 @@ PlasmaExtras.Representation {
                     delegate: PopupMenuRow {
                         required property int index
                         text: fullRoot.appletRoot.timerPresetText(index)
+                        onRowHovered: categoryCascadePopup.close()
                         onActivated: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[index])
                     }
                 }
@@ -494,6 +691,7 @@ PlasmaExtras.Representation {
                     delegate: PopupMenuRow {
                         required property int index
                         text: fullRoot.appletRoot.pomodoroPresetText(index)
+                        onRowHovered: categoryCascadePopup.close()
                         onActivated: fullRoot.appletRoot.startPomodoroPreset(
                             fullRoot.appletRoot.pomodoroPresets[index].focus,
                             fullRoot.appletRoot.pomodoroPresets[index].brk
@@ -510,7 +708,7 @@ PlasmaExtras.Representation {
         spacing: fullRoot.isHub ? Kirigami.Units.smallSpacing : 0
         z: 2
 
-        // Top Navigation Bar (auto-hides when Minimal window shrinks)
+        // Top Navigation Bar
         RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: fullRoot.isHub ? 0 : Kirigami.Units.smallSpacing
@@ -525,7 +723,7 @@ PlasmaExtras.Representation {
                 checked: fullRoot.appletRoot.showHubView
                 PlasmaComponents.ToolTip.text: fullRoot.appletRoot.t("homeTooltip")
                 PlasmaComponents.ToolTip.visible: hovered
-                onClicked: fullRoot.appletRoot.showHubView = !fullRoot.appletRoot.showHubView
+                onClicked: fullRoot.requestHubViewChange(!fullRoot.appletRoot.showHubView)
             }
 
             PlasmaComponents.ToolButton {
@@ -535,7 +733,7 @@ PlasmaExtras.Representation {
                     if (Plasmoid.configuration.hubShowStreaks) {
                         Plasmoid.configuration.lastHubTabId = "streaks";
                     }
-                    fullRoot.appletRoot.showHubView = true;
+                    fullRoot.requestHubViewChange(true);
                 }
             }
 
@@ -620,7 +818,7 @@ PlasmaExtras.Representation {
             }
         }
 
-        // Decoupled View Host (avoids StackLayout coupling MinimalView's minimum/implicit size to HubView!)
+        // Decoupled View Host
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -637,6 +835,7 @@ PlasmaExtras.Representation {
                 visible: fullRoot.isHub
                 sourceComponent: HubView {
                     appletRoot: fullRoot.appletRoot
+                    onSwitchToMinimalRequested: fullRoot.requestHubViewChange(false)
                 }
             }
         }

@@ -47,7 +47,11 @@ var SETTINGS_KEYS = [
     "playSoundOnFinish",
     "soundPath",
     "sendNotifications",
+    "notifyStreakBroken",
+    "notifyCategoryRecord",
+    "notifyGlobalRecord",
     "registerAppLauncher",
+    "hubFontScale",
     "defaultMode",
     "lastTimerSeconds",
     "lastPomodoroFocusMinutes",
@@ -61,6 +65,11 @@ var SETTINGS_KEYS = [
     "flowRatio",
     "fixedBreakMinutes",
     "autoStartBreak",
+    "stopwatchSavePolicy",
+    "stopwatchMinSaveMinutes",
+    "countdownSavePolicy",
+    "countdownMinSaveMinutes",
+    "activeCategoryId",
     "timerStreakRule",
     "timerStreakMinMinutes",
     "timerStreakMinSessions",
@@ -74,6 +83,9 @@ var SETTINGS_KEYS = [
     "chartProjectionDays",
     "chartFitMode",
     "chartMetric",
+    "chartGranularity",
+    "lastStreaksCategory",
+    "lastHistoryCategory",
     "hubShowTimer",
     "hubShowPomodoro",
     "hubShowStopwatch",
@@ -156,9 +168,12 @@ function buildBackupPayload(configSource, includeSettings, includePresets, inclu
         var pPresets = [];
         try { tPresets = JSON.parse(configSource.timerPresetsJson || "[]"); } catch (e) {}
         try { pPresets = JSON.parse(configSource.pomodoroPresetsJson || "[]"); } catch (e2) {}
+        var cats = [];
+        try { cats = JSON.parse(configSource.categoriesJson || "[]"); } catch (e2b) {}
         sections.presets = {
             timerPresets: tPresets,
-            pomodoroPresets: pPresets
+            pomodoroPresets: pPresets,
+            categories: cats
         };
     }
 
@@ -194,9 +209,12 @@ function inspectBackup(rawJsonText) {
         var settingsCount = hasSettings ? Object.keys(sec.settings).length : 0;
 
         var hasPresets = !!(sec.presets && typeof sec.presets === "object"
-            && (Array.isArray(sec.presets.timerPresets) || Array.isArray(sec.presets.pomodoroPresets)));
+            && (Array.isArray(sec.presets.timerPresets)
+                || Array.isArray(sec.presets.pomodoroPresets)
+                || Array.isArray(sec.presets.categories)));
         var timerCount = (hasPresets && Array.isArray(sec.presets.timerPresets)) ? sec.presets.timerPresets.length : 0;
         var pomoCount = (hasPresets && Array.isArray(sec.presets.pomodoroPresets)) ? sec.presets.pomodoroPresets.length : 0;
+        var catCount = (hasPresets && Array.isArray(sec.presets.categories)) ? sec.presets.categories.length : 0;
 
         var hasProgress = !!(sec.progress && typeof sec.progress === "object"
             && (Array.isArray(sec.progress.sessionsHistory) || (sec.progress.records && typeof sec.progress.records === "object")));
@@ -217,6 +235,7 @@ function inspectBackup(rawJsonText) {
             hasPresets: hasPresets,
             timerCount: timerCount,
             pomoCount: pomoCount,
+            catCount: catCount,
             hasProgress: hasProgress,
             sessionsCount: sessCount,
             maxRecordSec: maxRecordSec,
