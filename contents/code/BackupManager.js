@@ -4,6 +4,8 @@ var SETTINGS_KEYS = [
     "language",
     "iconClickAction",
     "textClickAction",
+    "showPanelIcon",
+    "showPanelTime",
     "showPanelProgressBar",
     "panelIconProgressRing",
     "panelBarPosition",

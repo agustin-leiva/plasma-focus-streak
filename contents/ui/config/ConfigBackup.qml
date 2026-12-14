@@ -18,7 +18,9 @@ KCMUtils.SimpleKCM {
     property string cfg_language: "auto"
     property string cfg_iconClickAction: "toggle"
     property string cfg_textClickAction: "popup"
-    property bool cfg_showPanelProgressBar: true
+    property bool cfg_showPanelIcon: true
+    property bool cfg_showPanelTime: true
+    property bool cfg_showPanelProgressBar: false
     property bool cfg_panelIconProgressRing: true
     property string cfg_panelBarPosition: "bottom"
     property int cfg_panelBarWidthPercent: 100

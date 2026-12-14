@@ -14,8 +14,14 @@
     <entry name="textClickAction" type="String">
       <default>popup</default>
     </entry>
-    <entry name="showPanelProgressBar" type="Bool">
+    <entry name="showPanelIcon" type="Bool">
       <default>true</default>
+    </entry>
+    <entry name="showPanelTime" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="showPanelProgressBar" type="Bool">
+      <default>false</default>
     </entry>
     <entry name="panelIconProgressRing" type="Bool">
       <default>true</default>

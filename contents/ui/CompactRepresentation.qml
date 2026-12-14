@@ -14,9 +14,15 @@ Item {
 
     readonly property bool verticalPanel: Plasmoid.formFactor === PlasmaCore.Types.Vertical
     readonly property bool pinnedWindowOpen: appletRoot.pinned && appletRoot.expanded
-    readonly property bool hideDigitsNow: verticalPanel || (pinnedWindowOpen && Plasmoid.configuration.hidePanelTimeWhenPinned)
-    readonly property bool showBarNow: Plasmoid.configuration.showPanelProgressBar
+    readonly property bool wantBar: Plasmoid.configuration.showPanelProgressBar
         && !(pinnedWindowOpen && Plasmoid.configuration.hidePanelBarWhenPinned)
+    readonly property bool wantTime: !verticalPanel
+        && Plasmoid.configuration.showPanelTime
+        && !(pinnedWindowOpen && Plasmoid.configuration.hidePanelTimeWhenPinned)
+    // Never allow all 3 elements to disappear simultaneously so the panel item stays clickable
+    readonly property bool showIconNow: Plasmoid.configuration.showPanelIcon || (!wantTime && !wantBar)
+    readonly property bool hideDigitsNow: !wantTime
+    readonly property bool showBarNow: wantBar && !verticalPanel
 
     readonly property string barPos: Plasmoid.configuration.panelBarPosition || "bottom" // "bottom" | "center" | "top"
     readonly property int barWidthPct: Math.max(30, Math.min(100, Plasmoid.configuration.panelBarWidthPercent || 100))
@@ -53,6 +59,7 @@ Item {
         // Interactive Clock / Play-Pause-Stop Logo (with circular progress arc while running when enabled)
         Item {
             id: clockLogoItem
+            visible: compactRoot.showIconNow
             readonly property int iconDim: Math.max(18, Math.min(compactRoot.height - 4, 22))
             Layout.preferredWidth: iconDim
             Layout.preferredHeight: iconDim

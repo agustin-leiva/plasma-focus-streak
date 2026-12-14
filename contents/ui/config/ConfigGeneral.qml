@@ -12,6 +12,8 @@ KCMUtils.SimpleKCM {
     property string cfg_language: "auto"
     property string cfg_iconClickAction: "toggle"
     property string cfg_textClickAction: "popup"
+    property alias cfg_showPanelIcon: showPanelIconCheck.checked
+    property alias cfg_showPanelTime: showPanelTimeCheck.checked
     property alias cfg_showPanelProgressBar: showPanelProgressCheck.checked
     property alias cfg_hidePanelTimeWhenPinned: hidePanelTimePinnedCheck.checked
     property alias cfg_hidePanelBarWhenPinned: hidePanelBarPinnedCheck.checked
@@ -76,6 +78,16 @@ KCMUtils.SimpleKCM {
             valueRole: "value"
             currentIndex: cfgGeneral.cfg_textClickAction === "toggle" ? 1 : 0
             onActivated: cfgGeneral.cfg_textClickAction = currentValue
+        }
+
+        QQC2.CheckBox {
+            id: showPanelIconCheck
+            Kirigami.FormData.label: cfgGeneral.t("cfgShowPanelIcon")
+        }
+
+        QQC2.CheckBox {
+            id: showPanelTimeCheck
+            Kirigami.FormData.label: cfgGeneral.t("cfgShowPanelTime")
         }
 
         QQC2.CheckBox {
