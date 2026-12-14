@@ -8,6 +8,7 @@ var SETTINGS_KEYS = [
     "showPanelTime",
     "showPanelProgressBar",
     "panelIconProgressRing",
+    "panelIconSize",
     "panelBarPosition",
     "panelBarWidthPercent",
     "panelBarThickness",

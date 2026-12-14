@@ -26,6 +26,9 @@
     <entry name="panelIconProgressRing" type="Bool">
       <default>true</default>
     </entry>
+    <entry name="panelIconSize" type="Int">
+      <default>22</default>
+    </entry>
     <entry name="panelBarPosition" type="String">
       <default>bottom</default>
     </entry>

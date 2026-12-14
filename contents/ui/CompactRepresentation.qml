@@ -60,7 +60,7 @@ Item {
         Item {
             id: clockLogoItem
             visible: compactRoot.showIconNow
-            readonly property int iconDim: Math.max(18, Math.min(compactRoot.height - 4, 22))
+            readonly property int iconDim: Math.max(12, Math.min(compactRoot.height - 2, Plasmoid.configuration.panelIconSize || 22))
             Layout.preferredWidth: iconDim
             Layout.preferredHeight: iconDim
             Layout.alignment: Qt.AlignVCenter

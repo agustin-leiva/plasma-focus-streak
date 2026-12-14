@@ -15,6 +15,7 @@ KCMUtils.SimpleKCM {
 
     // Panel Bar appearance
     property alias cfg_panelIconProgressRing: panelRingCheck.checked
+    property alias cfg_panelIconSize: panelIconSizeSpin.value
     property string cfg_panelBarPosition: "bottom"
     property alias cfg_panelBarWidthPercent: panelBarLenSpin.value
     property alias cfg_panelBarThickness: panelBarThickSpin.value
@@ -103,6 +104,13 @@ KCMUtils.SimpleKCM {
         QQC2.CheckBox {
             id: panelRingCheck
             Kirigami.FormData.label: cfgAppear.t("cfgPanelIconRing")
+        }
+
+        QQC2.SpinBox {
+            id: panelIconSizeSpin
+            from: 12
+            to: 48
+            Kirigami.FormData.label: cfgAppear.t("cfgPanelIconSize")
         }
 
         QQC2.ComboBox {
