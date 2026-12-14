@@ -54,6 +54,7 @@ Item {
     RowLayout {
         id: contentRow
         anchors.centerIn: parent
+        layoutDirection: (Plasmoid.configuration.panelIconSide === "right") ? Qt.RightToLeft : Qt.LeftToRight
         spacing: Math.round(Kirigami.Units.smallSpacing * 1.25)
 
         // Interactive Clock / Play-Pause-Stop Logo (with circular progress arc while running when enabled)

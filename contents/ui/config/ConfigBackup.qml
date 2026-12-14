@@ -23,6 +23,7 @@ KCMUtils.SimpleKCM {
     property bool cfg_showPanelProgressBar: false
     property bool cfg_panelIconProgressRing: true
     property int cfg_panelIconSize: 22
+    property string cfg_panelIconSide: "left"
     property string cfg_panelBarPosition: "bottom"
     property int cfg_panelBarWidthPercent: 100
     property int cfg_panelBarThickness: 3

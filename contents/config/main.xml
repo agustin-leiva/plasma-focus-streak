@@ -29,6 +29,9 @@
     <entry name="panelIconSize" type="Int">
       <default>22</default>
     </entry>
+    <entry name="panelIconSide" type="String">
+      <default>left</default>
+    </entry>
     <entry name="panelBarPosition" type="String">
       <default>bottom</default>
     </entry>

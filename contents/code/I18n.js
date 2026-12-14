@@ -189,6 +189,9 @@ var STRINGS = {
         // Appearance (Panel & Minimal Window)
         cfgPanelIconRing: "Animate panel clock icon as progress ring (while running):",
         cfgPanelIconSize: "Panel clock icon size (px):",
+        cfgPanelIconSide: "Panel clock icon side:",
+        cfgSideLeft: "Left",
+        cfgSideRight: "Right",
         cfgPanelStyleSection: "Panel Bar — Time & Progress Bar Style",
         cfgWindowStyleSection: "Minimal Window — Time & Progress Bar Style",
         cfgBarPosition: "Progress bar position:",
@@ -394,6 +397,9 @@ var STRINGS = {
         // Appearance (Panel & Minimal Window)
         cfgPanelIconRing: "Animar el icono del reloj en barra como anillo de progreso (mientras corre):",
         cfgPanelIconSize: "Tamaño del icono del reloj en barra (px):",
+        cfgPanelIconSide: "Lado del icono del reloj en barra:",
+        cfgSideLeft: "Izquierda",
+        cfgSideRight: "Derecha",
         cfgPanelStyleSection: "Elemento en barra — Estilo de tiempo y barra de progreso",
         cfgWindowStyleSection: "Ventana Minimalista — Estilo de tiempo y barra de progreso",
         cfgBarPosition: "Posición de la barra de progreso:",

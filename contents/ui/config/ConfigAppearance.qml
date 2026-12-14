@@ -16,6 +16,7 @@ KCMUtils.SimpleKCM {
     // Panel Bar appearance
     property alias cfg_panelIconProgressRing: panelRingCheck.checked
     property alias cfg_panelIconSize: panelIconSizeSpin.value
+    property string cfg_panelIconSide: "left"
     property string cfg_panelBarPosition: "bottom"
     property alias cfg_panelBarWidthPercent: panelBarLenSpin.value
     property alias cfg_panelBarThickness: panelBarThickSpin.value
@@ -111,6 +112,18 @@ KCMUtils.SimpleKCM {
             from: 12
             to: 48
             Kirigami.FormData.label: cfgAppear.t("cfgPanelIconSize")
+        }
+
+        QQC2.ComboBox {
+            Kirigami.FormData.label: cfgAppear.t("cfgPanelIconSide")
+            model: [
+                { value: "left", text: cfgAppear.t("cfgSideLeft") },
+                { value: "right", text: cfgAppear.t("cfgSideRight") }
+            ]
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: cfgAppear.cfg_panelIconSide === "right" ? 1 : 0
+            onActivated: cfgAppear.cfg_panelIconSide = currentValue
         }
 
         QQC2.ComboBox {
