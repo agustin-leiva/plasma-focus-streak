@@ -210,7 +210,7 @@ var STRINGS = {
         cfgResetColor: "Reset to theme",
         // Categories, Stats, Save Policies, Per-Session Chart & Clean Settings
         uncategorized: "Unspecified",
-        allCategories: "All categories",
+        allCategories: "All",
         categoryMenu: "Category: %1",
         categoryLabel: "Category",
         newCategoryPlaceholder: "New category name...",
@@ -487,7 +487,7 @@ var STRINGS = {
         cfgResetColor: "Restaurar tema",
         // Categories, Stats, Save Policies, Per-Session Chart & Clean Settings
         uncategorized: "Sin especificar",
-        allCategories: "Todas las categorías",
+        allCategories: "Todas",
         categoryMenu: "Categoría: %1",
         categoryLabel: "Categoría",
         newCategoryPlaceholder: "Nueva categoría...",

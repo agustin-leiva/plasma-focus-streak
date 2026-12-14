@@ -216,7 +216,7 @@
       <default></default>
     </entry>
     <entry name="categoriesJson" type="String">
-      <default>[{"id":"study","name":"Study / Estudio","timerPresets":[1500,2700,3600],"pomodoroPresets":[{"focus":30,"brk":5},{"focus":50,"brk":10}]},{"id":"coding","name":"Coding / Programación","timerPresets":[1800,3600,5400],"pomodoroPresets":[{"focus":50,"brk":10},{"focus":90,"brk":20}]},{"id":"reading","name":"Reading / Lectura","timerPresets":[1200,1800,2700],"pomodoroPresets":[{"focus":25,"brk":5},{"focus":45,"brk":10}]},{"id":"practice","name":"Practice / Práctica","timerPresets":[900,1800,3600],"pomodoroPresets":[{"focus":25,"brk":5},{"focus":40,"brk":10}]},{"id":"project","name":"Project / Proyecto","timerPresets":[2700,3600,5400],"pomodoroPresets":[{"focus":50,"brk":10},{"focus":90,"brk":15}]}]</default>
+      <default>[]</default>
     </entry>
     <entry name="timerPresetsJson" type="String">
       <default>[900,1500,2700,3600]</default>
