@@ -183,9 +183,18 @@ PlasmoidItem {
             + " • " + t("maxLabel", maxStr);
     }
 
-    // Never collapse FullRepresentation back into CompactRepresentation when shrunk ultra-small
-    switchWidth: 1
-    switchHeight: 1
+    readonly property bool inPanel: (
+        Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+        || Plasmoid.formFactor === PlasmaCore.Types.Vertical
+        || Plasmoid.location === PlasmaCore.Types.TopEdge
+        || Plasmoid.location === PlasmaCore.Types.BottomEdge
+        || Plasmoid.location === PlasmaCore.Types.LeftEdge
+        || Plasmoid.location === PlasmaCore.Types.RightEdge
+    )
+
+    // Always use CompactRepresentation inside panels (so FullRepresentation opens as a floating popup window)
+    // and FullRepresentation on desktop / plasmawindowed (never collapsing when shrunk ultra-small)
+    preferredRepresentation: inPanel ? compactRepresentation : fullRepresentation
 
     NotificationHelper {
         id: notifier

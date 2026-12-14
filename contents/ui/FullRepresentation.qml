@@ -38,7 +38,7 @@ PlasmaExtras.Representation {
         if (nextHub === appletRoot.showHubView) return;
         switchingView = true;
         saveSizeTimer.stop();
-        if (!appletRoot.showHubView && readyForResizeSave) {
+        if (!appletRoot.showHubView && readyForResizeSave && (!appletRoot.inPanel || appletRoot.expanded)) {
             var curW = Math.round(fullRoot.width);
             var curH = Math.round(fullRoot.height);
             if (curW >= 16 && curH >= 10) {
@@ -47,7 +47,7 @@ PlasmaExtras.Representation {
                 Plasmoid.configuration.minimalWidth = curW;
                 Plasmoid.configuration.minimalHeight = curH;
             }
-        } else if (appletRoot.showHubView && readyForResizeSave) {
+        } else if (appletRoot.showHubView && readyForResizeSave && (!appletRoot.inPanel || appletRoot.expanded)) {
             var curHW = Math.round(fullRoot.width);
             var curHH = Math.round(fullRoot.height);
             if (curHW >= Kirigami.Units.gridUnit * 17 && curHH >= Kirigami.Units.gridUnit * 15) {
@@ -107,11 +107,12 @@ PlasmaExtras.Representation {
     )
 
     function ownsPopupWindow() {
+        if (appletRoot.inPanel && !appletRoot.expanded) return false;
         var win = Window.window;
         if (!win) return false;
         var scrW = Screen.width || 1920;
         var scrH = Screen.height || 1080;
-        return (win.width < scrW * 0.92 || win.height < scrH * 0.92);
+        return (win.width < scrW * 0.92 && win.height < scrH * 0.92);
     }
 
     function applyWindowResizePass() {
@@ -151,8 +152,17 @@ PlasmaExtras.Representation {
         applyTargetWindowSize();
     }
 
+    Connections {
+        target: fullRoot.appletRoot
+        function onExpandedChanged() {
+            if (fullRoot.appletRoot.expanded) {
+                fullRoot.applyTargetWindowSize();
+            }
+        }
+    }
+
     onWidthChanged: {
-        if (readyForResizeSave && !switchingView) {
+        if (readyForResizeSave && !switchingView && (!appletRoot.inPanel || appletRoot.expanded)) {
             if (!isHub && width >= 16 && height >= 10) {
                 lastStableMinimalW = Math.round(width);
                 lastStableMinimalH = Math.round(height);
@@ -162,7 +172,7 @@ PlasmaExtras.Representation {
     }
 
     onHeightChanged: {
-        if (readyForResizeSave && !switchingView) {
+        if (readyForResizeSave && !switchingView && (!appletRoot.inPanel || appletRoot.expanded)) {
             if (!isHub && width >= 16 && height >= 10) {
                 lastStableMinimalW = Math.round(width);
                 lastStableMinimalH = Math.round(height);
@@ -206,6 +216,8 @@ PlasmaExtras.Representation {
         repeat: false
         onTriggered: {
             if (fullRoot.switchingView || !fullRoot.readyForResizeSave) return;
+            if (fullRoot.appletRoot.inPanel && !fullRoot.appletRoot.expanded) return;
+            if (!fullRoot.ownsPopupWindow()) return;
             var w = Math.round(fullRoot.width);
             var h = Math.round(fullRoot.height);
             if (w < 16 || h < 10) return;
