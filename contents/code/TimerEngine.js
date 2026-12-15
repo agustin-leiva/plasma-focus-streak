@@ -27,6 +27,22 @@ function formatPomodoroPreset(focusMin, breakMin) {
     return formatMinutesAsClock(focusMin) + " | " + formatMinutesAsClock(breakMin);
 }
 
+function formatTotalTime(totalSeconds) {
+    var sec = Math.max(0, Math.floor(totalSeconds || 0));
+    if (sec === 0) return "0m";
+    if (sec < 60) return sec + "s";
+    var h = Math.floor(sec / 3600);
+    var m = Math.round((sec % 3600) / 60);
+    if (m === 60) {
+        h += 1;
+        m = 0;
+    }
+    if (h > 0) {
+        return m > 0 ? (h + "h " + m + "m") : (h + "h");
+    }
+    return m + "m";
+}
+
 function parseTimerPresets(jsonStr) {
     try {
         var arr = JSON.parse(jsonStr || "[]");

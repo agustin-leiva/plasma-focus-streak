@@ -20,6 +20,11 @@ KCMUtils.SimpleKCM {
     property alias cfg_pomodoroLongBreakMinutes: pomoLongSpin.value
     property alias cfg_pomodoroCyclesBeforeLong: pomoCyclesSpin.value
 
+    property string cfg_stopwatchSavePolicy: "all"
+    property alias cfg_stopwatchMinSaveMinutes: swMinSaveSpin.value
+    property string cfg_countdownSavePolicy: "all"
+    property alias cfg_countdownMinSaveMinutes: cdMinSaveSpin.value
+
     property string cfg_language: "auto"
 
     function t(key) {
@@ -31,9 +36,15 @@ KCMUtils.SimpleKCM {
     }
 
     Kirigami.FormLayout {
+        // ==================== STOPWATCH ====================
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgModes.t("cfgSectionStopwatchMode")
+        }
+
         QQC2.CheckBox {
             id: allowPauseCheck
-            Kirigami.FormData.label: cfgModes.t("cfgStopwatchPause")
+            text: cfgModes.t("cfgPauseShort")
         }
 
         QQC2.ComboBox {
@@ -55,8 +66,10 @@ KCMUtils.SimpleKCM {
             Kirigami.FormData.label: cfgModes.t("cfgStopwatchGoal")
         }
 
+        // ==================== BREAKS ====================
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgModes.t("cfgSectionBreaksMode")
         }
 
         QQC2.ComboBox {
@@ -91,11 +104,13 @@ KCMUtils.SimpleKCM {
         QQC2.CheckBox {
             id: autoStartBreakCheck
             enabled: cfgModes.cfg_breakMode !== "none"
-            Kirigami.FormData.label: cfgModes.t("cfgAutoStartBreak")
+            text: cfgModes.t("cfgAutoBreakShort")
         }
 
+        // ==================== POMODORO ====================
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgModes.t("cfgSectionPomodoroMode")
         }
 
         QQC2.SpinBox {
@@ -110,6 +125,61 @@ KCMUtils.SimpleKCM {
             from: 2
             to: 10
             Kirigami.FormData.label: cfgModes.t("cfgPomodoroCycles")
+        }
+
+        // ==================== SESSION SAVE RULES ====================
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgModes.t("cfgGroupSaveRules")
+        }
+
+        QQC2.ComboBox {
+            Kirigami.FormData.label: cfgModes.t("cfgSwSavePolicy")
+            model: [
+                { value: "all", text: cfgModes.t("cfgSaveAll") },
+                { value: "min_duration", text: cfgModes.t("cfgSaveMinDur") },
+                { value: "beat_category_record", text: cfgModes.t("cfgSaveBeatCat") },
+                { value: "beat_global_record", text: cfgModes.t("cfgSaveBeatGlobal") }
+            ]
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: cfgModes.cfg_stopwatchSavePolicy === "min_duration"
+                ? 1
+                : (cfgModes.cfg_stopwatchSavePolicy === "beat_category_record"
+                    ? 2
+                    : (cfgModes.cfg_stopwatchSavePolicy === "beat_global_record" ? 3 : 0))
+            onActivated: cfgModes.cfg_stopwatchSavePolicy = currentValue
+        }
+
+        QQC2.SpinBox {
+            id: swMinSaveSpin
+            from: 1
+            to: 240
+            visible: cfgModes.cfg_stopwatchSavePolicy === "min_duration"
+            Kirigami.FormData.label: cfgModes.t("cfgMinSaveMin")
+        }
+
+        QQC2.ComboBox {
+            Kirigami.FormData.label: cfgModes.t("cfgCdSavePolicy")
+            model: [
+                { value: "all", text: cfgModes.t("cfgSaveAll") },
+                { value: "min_duration", text: cfgModes.t("cfgSaveMinDur") },
+                { value: "completed_only", text: cfgModes.t("cfgSaveCompletedOnly") }
+            ]
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: cfgModes.cfg_countdownSavePolicy === "min_duration"
+                ? 1
+                : (cfgModes.cfg_countdownSavePolicy === "completed_only" ? 2 : 0)
+            onActivated: cfgModes.cfg_countdownSavePolicy = currentValue
+        }
+
+        QQC2.SpinBox {
+            id: cdMinSaveSpin
+            from: 1
+            to: 240
+            visible: cfgModes.cfg_countdownSavePolicy === "min_duration"
+            Kirigami.FormData.label: cfgModes.t("cfgMinSaveMin")
         }
     }
 }

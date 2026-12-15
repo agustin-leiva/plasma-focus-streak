@@ -87,7 +87,7 @@ function fitSmoothCurve(points) {
     };
 }
 
-function computeForecast(points, projectionDays, fitMode, baseDate) {
+function computeForecast(points, projectionDays, fitMode, baseDate, isPerSession) {
     var n = points ? points.length : 0;
     var horizon = Math.max(2, projectionDays || 5);
     if (n === 0) {
@@ -129,11 +129,16 @@ function computeForecast(points, projectionDays, fitMode, baseDate) {
     for (var step = 1; step <= horizon; step++) {
         var fx = lastX + step;
         var fy = Math.round(model.evalAt(fx) * 10) / 10;
-        var fd = new Date(now.getTime());
-        fd.setDate(fd.getDate() + step);
-        var m = fd.getMonth() + 1;
-        var d = fd.getDate();
-        var lbl = (d < 10 ? "0" + d : d) + "/" + (m < 10 ? "0" + m : m);
+        var lbl = "";
+        if (isPerSession) {
+            lbl = "+" + step;
+        } else {
+            var fd = new Date(now.getTime());
+            fd.setDate(fd.getDate() + step);
+            var m = fd.getMonth() + 1;
+            var d = fd.getDate();
+            lbl = (d < 10 ? "0" + d : d) + "/" + (m < 10 ? "0" + m : m);
+        }
         sumForecast += fy;
         forecastPts.push({
             x: fx,

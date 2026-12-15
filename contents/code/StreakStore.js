@@ -42,52 +42,284 @@ function parseRecords(jsonStr) {
     return base;
 }
 
-function appendSession(historyJson, recordsJson, mode, durationSec, rulesConfig) {
+// ==================== CATEGORIES & PER-CATEGORY PRESETS ====================
+
+function parseCategories(jsonStr) {
+    try {
+        var arr = JSON.parse(jsonStr || "[]");
+        if (Array.isArray(arr)) {
+            var clean = [];
+            for (var i = 0; i < arr.length; i++) {
+                var c = arr[i];
+                if (c && typeof c === "object" && c.id && c.name) {
+                    clean.push({
+                        id: String(c.id),
+                        name: String(c.name),
+                        timerPresets: Array.isArray(c.timerPresets) ? c.timerPresets : [],
+                        pomodoroPresets: Array.isArray(c.pomodoroPresets) ? c.pomodoroPresets : []
+                    });
+                }
+            }
+            return clean;
+        }
+    } catch (e) {}
+    return [];
+}
+
+function findCategory(categories, catId) {
+    if (!catId) return null;
+    var list = Array.isArray(categories) ? categories : [];
+    for (var i = 0; i < list.length; i++) {
+        if (list[i].id === catId) return list[i];
+    }
+    return null;
+}
+
+function getCategoryName(categories, catId, uncategorizedLabel) {
+    if (!catId) return uncategorizedLabel || "Unspecified";
+    var found = findCategory(categories, catId);
+    return found ? found.name : (uncategorizedLabel || "Unspecified");
+}
+
+function normalizeItemCat(item, categories) {
+    var raw = (item && item.cat) ? String(item.cat) : "";
+    if (!raw) return "";
+    if (categories && !findCategory(categories, raw)) return "";
+    return raw;
+}
+
+function matchesCatFilter(item, catFilter, categories) {
+    if (catFilter === undefined || catFilter === null || catFilter === "__all__") {
+        return true;
+    }
+    var itemCat = normalizeItemCat(item, categories);
+    return itemCat === catFilter;
+}
+
+function getEffectiveTimerPresets(categories, catId, globalTimerPresets) {
+    if (!catId) return globalTimerPresets;
+    var cat = findCategory(categories, catId);
+    if (!cat) return globalTimerPresets;
+    var clean = [];
+    if (Array.isArray(cat.timerPresets)) {
+        for (var i = 0; i < cat.timerPresets.length; i++) {
+            var v = parseInt(cat.timerPresets[i], 10);
+            if (!isNaN(v) && v >= 30) clean.push(v);
+        }
+    }
+    return clean;
+}
+
+function getEffectivePomodoroPresets(categories, catId, globalPomodoroPresets) {
+    if (!catId) return globalPomodoroPresets;
+    var cat = findCategory(categories, catId);
+    if (!cat) return globalPomodoroPresets;
+    var clean = [];
+    if (Array.isArray(cat.pomodoroPresets)) {
+        for (var i = 0; i < cat.pomodoroPresets.length; i++) {
+            var p = cat.pomodoroPresets[i];
+            if (p && p.focus > 0 && p.brk > 0) {
+                clean.push({ focus: parseInt(p.focus, 10), brk: parseInt(p.brk, 10) });
+            }
+        }
+    }
+    return clean;
+}
+
+function saveCategoryTimerPresets(categoriesJson, catId, newPresetsArr) {
+    var cats = parseCategories(categoriesJson);
+    for (var i = 0; i < cats.length; i++) {
+        if (cats[i].id === catId) {
+            cats[i].timerPresets = newPresetsArr;
+            break;
+        }
+    }
+    return JSON.stringify(cats);
+}
+
+function saveCategoryPomodoroPresets(categoriesJson, catId, newPresetsArr) {
+    var cats = parseCategories(categoriesJson);
+    for (var i = 0; i < cats.length; i++) {
+        if (cats[i].id === catId) {
+            cats[i].pomodoroPresets = newPresetsArr;
+            break;
+        }
+    }
+    return JSON.stringify(cats);
+}
+
+function addCategory(categoriesJson, rawName) {
+    var name = String(rawName || "").trim();
+    if (!name) return null;
+    var cats = parseCategories(categoriesJson);
+    var slug = "cat_" + Date.now();
+    cats.push({
+        id: slug,
+        name: name,
+        timerPresets: [],
+        pomodoroPresets: []
+    });
+    return {
+        categoriesJson: JSON.stringify(cats),
+        newId: slug
+    };
+}
+
+function renameCategory(categoriesJson, catId, rawNewName) {
+    var name = String(rawNewName || "").trim();
+    if (!catId || !name) return null;
+    var cats = parseCategories(categoriesJson);
+    for (var i = 0; i < cats.length; i++) {
+        if (cats[i].id === catId) {
+            cats[i].name = name;
+            return JSON.stringify(cats);
+        }
+    }
+    return null;
+}
+
+function deleteCategory(categoriesJson, historyJson, catId) {
+    if (!catId) return null;
+    var cats = parseCategories(categoriesJson);
+    var nextCats = [];
+    for (var i = 0; i < cats.length; i++) {
+        if (cats[i].id !== catId) nextCats.push(cats[i]);
+    }
+    // Reassign sessions of deleted category to "" (Unspecified) so zero focus history is lost
+    var hist = parseHistory(historyJson);
+    for (var j = 0; j < hist.length; j++) {
+        if (hist[j] && hist[j].cat === catId) {
+            hist[j].cat = "";
+        }
+    }
+    return {
+        categoriesJson: JSON.stringify(nextCats),
+        historyJson: JSON.stringify(hist)
+    };
+}
+
+// ==================== MAX RECORDS & SAVE POLICIES ====================
+
+function getMaxSessionSec(history, modeFilter, catFilter, categories) {
+    var arr = Array.isArray(history) ? history : [];
+    var maxS = 0;
+    for (var i = 0; i < arr.length; i++) {
+        var it = arr[i];
+        if (!it || !it.sec) continue;
+        if (modeFilter && modeFilter !== "all" && it.mode !== modeFilter) continue;
+        if (!matchesCatFilter(it, catFilter, categories)) continue;
+        if (it.sec > maxS) maxS = it.sec;
+    }
+    return maxS;
+}
+
+function shouldSaveSession(history, categories, mode, durationSec, catId, isCompletedCountdown, saveCfg) {
+    var sec = Math.floor(durationSec || 0);
+    if (sec < 10) return false;
+    var cfg = saveCfg || {};
+
+    if (mode === "stopwatch") {
+        var pol = cfg.stopwatchSavePolicy || "all";
+        if (pol === "min_duration") {
+            return sec >= Math.max(1, cfg.stopwatchMinSaveMinutes || 5) * 60;
+        }
+        if (pol === "beat_category_record") {
+            var catMax = getMaxSessionSec(history, "stopwatch", catId || "", categories);
+            return sec > catMax;
+        }
+        if (pol === "beat_global_record") {
+            var globMax = getMaxSessionSec(history, "stopwatch", "__all__", categories);
+            return sec > globMax;
+        }
+        return true;
+    }
+
+    // Timer or Pomodoro
+    if (isCompletedCountdown) return true;
+    var cdPol = cfg.countdownSavePolicy || "all";
+    if (cdPol === "completed_only") return false;
+    if (cdPol === "min_duration") {
+        return sec >= Math.max(1, cfg.countdownMinSaveMinutes || 5) * 60;
+    }
+    return true;
+}
+
+function appendSession(historyJson, recordsJson, mode, durationSec, rulesConfig, catId, presetLabel, categories) {
     var sec = Math.floor(durationSec || 0);
     if (sec < 10) {
         return {
             historyJson: historyJson,
             recordsJson: recordsJson,
-            brokeStopwatchRecord: false
+            saved: false,
+            beatGlobalRecord: false,
+            beatCategoryRecord: false,
+            beatBestStreak: false,
+            newStreakValue: 0
         };
     }
+
     var history = parseHistory(historyJson);
     var records = parseRecords(recordsJson);
+    var cleanCat = catId ? String(catId) : "";
+
+    // Pre-insert benchmarks for achievement notifications
+    var prevGlobalModeMax = getMaxSessionSec(history, mode, "__all__", categories);
+    if (mode === "stopwatch" && records.stopwatchMaxSec > prevGlobalModeMax) {
+        prevGlobalModeMax = records.stopwatchMaxSec;
+    }
+    var prevGlobalAnyMax = getMaxSessionSec(history, "all", "__all__", categories);
+    if (records.stopwatchMaxSec > prevGlobalAnyMax) prevGlobalAnyMax = records.stopwatchMaxSec;
+
+    var prevCatMax = getMaxSessionSec(history, mode, cleanCat, categories);
+    var prevCatStreakStats = computeModeStats(history, records, mode, rulesConfig, cleanCat, categories);
+    var prevBestStreak = prevCatStreakStats.bestStreak;
+
     var now = new Date();
     var entry = {
         ts: now.getTime(),
         day: dateToKey(now),
         mode: mode,
-        sec: sec
+        sec: sec,
+        cat: cleanCat,
+        preset: presetLabel ? String(presetLabel) : ""
     };
     history.push(entry);
     if (history.length > 2500) {
         history = history.slice(history.length - 2500);
     }
 
-    var brokeRecord = false;
     if (mode === "stopwatch" && sec > records.stopwatchMaxSec) {
-        brokeRecord = records.stopwatchMaxSec > 0;
         records.stopwatchMaxSec = sec;
     }
 
-    // Recompute best streaks across modes
+    // Recompute best streaks across modes (global)
     var modes = ["all", "timer", "pomodoro", "stopwatch"];
     for (var i = 0; i < modes.length; i++) {
         var m = modes[i];
-        var stats = computeModeStats(history, records, m, rulesConfig);
+        var stats = computeModeStats(history, records, m, rulesConfig, "__all__", categories);
         if (m === "all" && stats.bestStreak > records.bestStreakAll) records.bestStreakAll = stats.bestStreak;
         if (m === "timer" && stats.bestStreak > records.bestStreakTimer) records.bestStreakTimer = stats.bestStreak;
         if (m === "pomodoro" && stats.bestStreak > records.bestStreakPomodoro) records.bestStreakPomodoro = stats.bestStreak;
         if (m === "stopwatch" && stats.bestStreak > records.bestStreakStopwatch) records.bestStreakStopwatch = stats.bestStreak;
     }
 
+    var postCatStreakStats = computeModeStats(history, records, mode, rulesConfig, cleanCat, categories);
+    var beatGlobal = (prevGlobalAnyMax > 0 && sec > prevGlobalAnyMax);
+    var beatCat = (prevCatMax > 0 && sec > prevCatMax);
+    var beatStreak = (prevBestStreak > 0 && postCatStreakStats.currentStreak > prevBestStreak);
+
     return {
         historyJson: JSON.stringify(history),
         recordsJson: JSON.stringify(records),
-        brokeStopwatchRecord: brokeRecord
+        saved: true,
+        beatGlobalRecord: beatGlobal,
+        beatCategoryRecord: beatCat,
+        beatBestStreak: beatStreak,
+        newStreakValue: postCatStreakStats.currentStreak
     };
 }
+
+// ==================== STREAK & ANALYTICS COMPUTATION ====================
 
 function dayQualifies(bucket, mode, cfg) {
     if (!bucket) return false;
@@ -111,10 +343,8 @@ function dayQualifies(bucket, mode, cfg) {
         if (cfg.stopwatchStreakRule === "minutes") {
             return minTotal >= (cfg.stopwatchStreakMinMinutes || 25);
         }
-        // Extended single deep-focus session
         return maxSingleMin >= (cfg.stopwatchStreakExtendedMin || 40);
     }
-    // "all" combined: qualifies if any sub-bucket meets its mode rule or combined minutes >= timerStreakMinMinutes
     if (bucket.byMode) {
         if (dayQualifies(bucket.byMode.timer, "timer", cfg)) return true;
         if (dayQualifies(bucket.byMode.pomodoro, "pomodoro", cfg)) return true;
@@ -123,12 +353,13 @@ function dayQualifies(bucket, mode, cfg) {
     return minTotal >= (cfg.timerStreakMinMinutes || 20);
 }
 
-function buildBuckets(history, modeFilter) {
+function buildBuckets(history, modeFilter, catFilter, categories) {
     var map = {};
     for (var i = 0; i < history.length; i++) {
         var item = history[i];
         if (!item || !item.day || !item.sec) continue;
         if (modeFilter !== "all" && item.mode !== modeFilter) continue;
+        if (!matchesCatFilter(item, catFilter, categories)) continue;
 
         if (!map[item.day]) {
             map[item.day] = {
@@ -157,14 +388,14 @@ function buildBuckets(history, modeFilter) {
     return map;
 }
 
-function computeModeStats(history, records, modeFilter, cfg) {
-    var buckets = buildBuckets(history, modeFilter);
+function computeModeStats(history, records, modeFilter, cfg, catFilter, categories) {
+    var effCat = (catFilter === undefined || catFilter === null) ? "__all__" : catFilter;
+    var buckets = buildBuckets(history, modeFilter, effCat, categories);
     var now = new Date();
     now.setHours(12, 0, 0, 0);
     var todayKey = dateToKey(now);
     var todayBucket = buckets[todayKey] || { totalSec: 0, maxSec: 0, count: 0 };
 
-    // Calculate current streak backwards from today (if today isn't met yet, check starting from yesterday)
     var currentStreak = 0;
     var cursor = new Date(now.getTime());
     if (!dayQualifies(buckets[todayKey], modeFilter, cfg)) {
@@ -180,7 +411,6 @@ function computeModeStats(history, records, modeFilter, cfg) {
         }
     }
 
-    // Best streak over sorted recorded days
     var keys = Object.keys(buckets).sort();
     var bestRun = 0;
     var run = 0;
@@ -205,11 +435,20 @@ function computeModeStats(history, records, modeFilter, cfg) {
     }
 
     var storedBest = 0;
-    if (records) {
+    if (records && effCat === "__all__") {
         if (modeFilter === "timer") storedBest = records.bestStreakTimer || 0;
         else if (modeFilter === "pomodoro") storedBest = records.bestStreakPomodoro || 0;
         else if (modeFilter === "stopwatch") storedBest = records.bestStreakStopwatch || 0;
         else storedBest = records.bestStreakAll || 0;
+    }
+
+    var catMaxSec = getMaxSessionSec(history, modeFilter, effCat, categories);
+    var swRecordSec = getMaxSessionSec(history, "stopwatch", effCat, categories);
+    if (effCat === "__all__" && records && (records.stopwatchMaxSec || 0) > swRecordSec) {
+        swRecordSec = records.stopwatchMaxSec;
+        if ((modeFilter === "stopwatch" || modeFilter === "all") && records.stopwatchMaxSec > catMaxSec) {
+            catMaxSec = records.stopwatchMaxSec;
+        }
     }
 
     return {
@@ -218,13 +457,125 @@ function computeModeStats(history, records, modeFilter, cfg) {
         todayMinutes: Math.round(todayBucket.totalSec / 60),
         todaySessions: todayBucket.count,
         todayQualified: dayQualifies(buckets[todayKey], modeFilter, cfg),
-        stopwatchRecordSec: records ? (records.stopwatchMaxSec || 0) : 0
+        maxSessionSec: catMaxSec,
+        stopwatchRecordSec: swRecordSec
     };
 }
 
-function buildDailySeries(history, modeFilter, windowDays, metric, cfg) {
+function computeCategoryBreakdown(history, categories, modeFilter, uncategorizedLabel) {
+    var cats = Array.isArray(categories) ? categories : [];
+    var orderIds = [""];
+    var map = {};
+    map[""] = { id: "", name: uncategorizedLabel || "Unspecified", totalSec: 0, maxSec: 0, count: 0 };
+
+    for (var c = 0; c < cats.length; c++) {
+        var cid = cats[c].id;
+        orderIds.push(cid);
+        map[cid] = { id: cid, name: cats[c].name, totalSec: 0, maxSec: 0, count: 0 };
+    }
+
+    var globalTotalSec = 0;
+    var globalMaxSec = 0;
+    var arr = Array.isArray(history) ? history : [];
+
+    for (var i = 0; i < arr.length; i++) {
+        var it = arr[i];
+        if (!it || !it.sec) continue;
+        if (modeFilter && modeFilter !== "all" && it.mode !== modeFilter) continue;
+        var k = normalizeItemCat(it, cats);
+        if (!map[k]) k = "";
+        map[k].totalSec += it.sec;
+        if (it.sec > map[k].maxSec) map[k].maxSec = it.sec;
+        map[k].count += 1;
+
+        globalTotalSec += it.sec;
+        if (it.sec > globalMaxSec) globalMaxSec = it.sec;
+    }
+
+    var rows = [];
+    for (var r = 0; r < orderIds.length; r++) {
+        rows.push(map[orderIds[r]]);
+    }
+
+    return {
+        rows: rows,
+        globalTotalSec: globalTotalSec,
+        globalMaxSec: globalMaxSec
+    };
+}
+
+function computeModeUsageSummary(history, categories, modeFilter, activeCatId, uncategorizedLabel, formatDurFn) {
+    var cats = Array.isArray(categories) ? categories : [];
+    var arr = Array.isArray(history) ? history : [];
+    var totalModeSec = 0;
+    var activeCatSec = 0;
+    var globalMaxSec = 0;
+    var activeCatMaxSec = 0;
+    var catTotals = {};
+    var presetCounts = {};
+
+    var cleanActive = activeCatId ? String(activeCatId) : "";
+
+    for (var i = 0; i < arr.length; i++) {
+        var it = arr[i];
+        if (!it || !it.sec) continue;
+        if (modeFilter && modeFilter !== "all" && it.mode !== modeFilter) continue;
+
+        totalModeSec += it.sec;
+        if (it.sec > globalMaxSec) globalMaxSec = it.sec;
+
+        var ic = normalizeItemCat(it, cats);
+        if (ic === cleanActive) {
+            activeCatSec += it.sec;
+            if (it.sec > activeCatMaxSec) activeCatMaxSec = it.sec;
+        }
+
+        catTotals[ic] = (catTotals[ic] || 0) + it.sec;
+
+        var pKey = it.preset ? String(it.preset) : (formatDurFn ? formatDurFn(it.sec, false) : "");
+        if (pKey) {
+            presetCounts[pKey] = (presetCounts[pKey] || 0) + 1;
+        }
+    }
+
+    var topCatId = null;
+    var topCatSec = 0;
+    var catKeys = Object.keys(catTotals);
+    for (var j = 0; j < catKeys.length; j++) {
+        var ck = catKeys[j];
+        if (catTotals[ck] > topCatSec) {
+            topCatSec = catTotals[ck];
+            topCatId = ck;
+        }
+    }
+
+    var topPreset = "";
+    var topPresetCount = 0;
+    var pKeys = Object.keys(presetCounts);
+    for (var p = 0; p < pKeys.length; p++) {
+        var pk = pKeys[p];
+        if (presetCounts[pk] > topPresetCount) {
+            topPresetCount = presetCounts[pk];
+            topPreset = pk;
+        }
+    }
+
+    return {
+        totalModeSec: totalModeSec,
+        activeCatSec: activeCatSec,
+        globalMaxSec: globalMaxSec,
+        activeCatMaxSec: activeCatMaxSec,
+        topCategoryName: topCatId !== null ? getCategoryName(cats, topCatId, uncategorizedLabel) : "",
+        topPresetLabel: topPreset
+    };
+}
+
+// ==================== CHART SERIES (DAILY & PER-SESSION) ====================
+
+function buildDailySeries(history, modeFilter, windowDays, metric, cfg, catFilter, categories) {
     var win = Math.max(7, windowDays || 14);
-    var buckets = buildBuckets(history, modeFilter);
+    var effCat = (catFilter === undefined || catFilter === null) ? "__all__" : catFilter;
+    var buckets = buildBuckets(history, modeFilter, effCat, categories);
     var now = new Date();
     now.setHours(12, 0, 0, 0);
     var points = [];
@@ -255,7 +606,60 @@ function buildDailySeries(history, modeFilter, windowDays, metric, cfg) {
 
     return {
         points: points,
-        nonZeroCount: nonZeroCount
+        nonZeroCount: nonZeroCount,
+        isPerSession: false
+    };
+}
+
+// Per-session scatter points (ideal for Stopwatch: 1 dot per completed session + regression over session progression)
+function buildSessionSeries(history, modeFilter, maxSessions, cfg, catFilter, categories) {
+    var limit = Math.max(5, maxSessions || 20);
+    var effCat = (catFilter === undefined || catFilter === null) ? "__all__" : catFilter;
+    var arr = Array.isArray(history) ? history : [];
+    var filtered = [];
+
+    for (var i = 0; i < arr.length; i++) {
+        var it = arr[i];
+        if (!it || !it.sec || !it.day) continue;
+        if (modeFilter && modeFilter !== "all" && it.mode !== modeFilter) continue;
+        if (!matchesCatFilter(it, effCat, categories)) continue;
+        filtered.push(it);
+    }
+
+    filtered.sort(function(a, b) {
+        if (a.day !== b.day) return a.day < b.day ? -1 : 1;
+        return (a.ts || 0) - (b.ts || 0);
+    });
+
+    if (filtered.length > limit) {
+        filtered = filtered.slice(filtered.length - limit);
+    }
+
+    var points = [];
+    var swExtMin = cfg ? (cfg.stopwatchStreakExtendedMin || 40) : 40;
+    var timerMin = cfg ? (cfg.timerStreakMinMinutes || 20) : 20;
+
+    for (var j = 0; j < filtered.length; j++) {
+        var s = filtered[j];
+        var mins = Math.round((s.sec / 60.0) * 10) / 10;
+        var parts = String(s.day).split("-");
+        var shortDate = parts.length === 3 ? (parts[2] + "/" + parts[1]) : ("#" + (j + 1));
+        var qual = (s.mode === "stopwatch")
+            ? (mins >= swExtMin)
+            : (mins >= timerMin);
+        points.push({
+            x: j,
+            dayKey: s.day,
+            label: "#" + (j + 1) + " (" + shortDate + ")",
+            y: mins,
+            qualified: qual
+        });
+    }
+
+    return {
+        points: points,
+        nonZeroCount: points.length,
+        isPerSession: true
     };
 }
 
@@ -263,25 +667,28 @@ function generateSampleHistory() {
     var now = new Date();
     now.setHours(15, 0, 0, 0);
     var sample = [];
-    // Realistic upward study progression across 14 days across Timer, Pomodoro & Stopwatch
     var baseMins = [20, 25, 0, 30, 38, 35, 45, 42, 50, 55, 48, 60, 65, 72];
     var modes = ["timer", "pomodoro", "stopwatch"];
+    var sampleCats = ["study", "coding", "reading", "practice", ""];
     for (var i = 13; i >= 0; i--) {
         var mins = baseMins[13 - i];
         if (mins <= 0) continue;
         var d = new Date(now.getTime());
         d.setDate(d.getDate() - i);
         var dayKey = dateToKey(d);
+        var catId = sampleCats[(13 - i) % sampleCats.length];
         if (mins >= 45) {
-            sample.push({ ts: d.getTime(), day: dayKey, mode: "stopwatch", sec: Math.round(mins * 0.65 * 60) });
-            sample.push({ ts: d.getTime() + 3600000, day: dayKey, mode: "pomodoro", sec: Math.round(mins * 0.35 * 60) });
+            sample.push({ ts: d.getTime(), day: dayKey, mode: "stopwatch", sec: Math.round(mins * 0.65 * 60), cat: catId, preset: "" });
+            sample.push({ ts: d.getTime() + 3600000, day: dayKey, mode: "pomodoro", sec: Math.round(mins * 0.35 * 60), cat: catId, preset: "30:00 | 05:00" });
         } else {
             var m = modes[(13 - i) % modes.length];
-            sample.push({ ts: d.getTime(), day: dayKey, mode: m, sec: mins * 60 });
+            sample.push({ ts: d.getTime(), day: dayKey, mode: m, sec: mins * 60, cat: catId, preset: m === "timer" ? "25:00" : "" });
         }
     }
     return sample;
 }
+
+// ==================== HISTORY LIST & MANUAL CRUD ====================
 
 function normalizeDayKey(rawDay) {
     var s = String(rawDay || "").trim();
@@ -323,7 +730,7 @@ function shiftDayKey(dayKey, deltaDays) {
     return dateToKey(dt);
 }
 
-function recalculateRecordsFromHistory(history, rulesConfig) {
+function recalculateRecordsFromHistory(history, rulesConfig, categories) {
     var maxSw = 0;
     for (var i = 0; i < history.length; i++) {
         var it = history[i];
@@ -338,26 +745,32 @@ function recalculateRecordsFromHistory(history, rulesConfig) {
         bestStreakStopwatch: 0,
         bestStreakAll: 0
     };
-    zeroRec.bestStreakAll = computeModeStats(history, null, "all", rulesConfig).bestStreak;
-    zeroRec.bestStreakTimer = computeModeStats(history, null, "timer", rulesConfig).bestStreak;
-    zeroRec.bestStreakPomodoro = computeModeStats(history, null, "pomodoro", rulesConfig).bestStreak;
-    zeroRec.bestStreakStopwatch = computeModeStats(history, null, "stopwatch", rulesConfig).bestStreak;
+    zeroRec.bestStreakAll = computeModeStats(history, null, "all", rulesConfig, "__all__", categories).bestStreak;
+    zeroRec.bestStreakTimer = computeModeStats(history, null, "timer", rulesConfig, "__all__", categories).bestStreak;
+    zeroRec.bestStreakPomodoro = computeModeStats(history, null, "pomodoro", rulesConfig, "__all__", categories).bestStreak;
+    zeroRec.bestStreakStopwatch = computeModeStats(history, null, "stopwatch", rulesConfig, "__all__", categories).bestStreak;
     return zeroRec;
 }
 
-function buildHistoryList(history, modeFilter, sortMode) {
+function buildHistoryList(history, modeFilter, sortMode, catFilter, categories) {
     var list = [];
     var arr = Array.isArray(history) ? history : [];
+    var effCat = (catFilter === undefined || catFilter === null) ? "__all__" : catFilter;
+
     for (var i = 0; i < arr.length; i++) {
         var item = arr[i];
         if (!item || !item.day || !item.sec) continue;
         if (modeFilter && modeFilter !== "all" && item.mode !== modeFilter) continue;
+        if (!matchesCatFilter(item, effCat, categories)) continue;
+
         list.push({
             origIndex: i,
             ts: item.ts || 0,
             day: item.day,
             mode: item.mode || "timer",
-            sec: item.sec
+            sec: item.sec,
+            cat: normalizeItemCat(item, categories),
+            preset: item.preset || ""
         });
     }
 
@@ -375,7 +788,6 @@ function buildHistoryList(history, modeFilter, sortMode) {
             if (a.sec !== b.sec) return a.sec - b.sec;
             return b.ts - a.ts;
         }
-        // Default: date_desc (newest first)
         if (a.day !== b.day) return a.day > b.day ? -1 : 1;
         return b.ts - a.ts;
     });
@@ -383,7 +795,7 @@ function buildHistoryList(history, modeFilter, sortMode) {
     return list;
 }
 
-function addManualSession(historyJson, mode, dayKey, durationSec, rulesConfig) {
+function addManualSession(historyJson, mode, dayKey, durationSec, rulesConfig, catId, categories) {
     var sec = Math.max(10, Math.floor(durationSec || 0));
     var history = parseHistory(historyJson);
     var cleanDay = normalizeDayKey(dayKey);
@@ -392,19 +804,21 @@ function addManualSession(historyJson, mode, dayKey, durationSec, rulesConfig) {
         ts: dayKeyToTimestamp(cleanDay, null),
         day: cleanDay,
         mode: validMode,
-        sec: sec
+        sec: sec,
+        cat: catId ? String(catId) : "",
+        preset: ""
     });
     if (history.length > 2500) {
         history = history.slice(history.length - 2500);
     }
-    var records = recalculateRecordsFromHistory(history, rulesConfig);
+    var records = recalculateRecordsFromHistory(history, rulesConfig, categories);
     return {
         historyJson: JSON.stringify(history),
         recordsJson: JSON.stringify(records)
     };
 }
 
-function updateSessionAt(historyJson, origIndex, newMode, newDayKey, newDurationSec, rulesConfig) {
+function updateSessionAt(historyJson, origIndex, newMode, newDayKey, newDurationSec, rulesConfig, newCatId, categories) {
     var history = parseHistory(historyJson);
     if (origIndex < 0 || origIndex >= history.length) {
         return null;
@@ -417,22 +831,24 @@ function updateSessionAt(historyJson, origIndex, newMode, newDayKey, newDuration
         ts: dayKeyToTimestamp(cleanDay, prev.ts || null),
         day: cleanDay,
         mode: validMode,
-        sec: sec
+        sec: sec,
+        cat: newCatId !== undefined ? String(newCatId || "") : (prev.cat || ""),
+        preset: prev.preset || ""
     };
-    var records = recalculateRecordsFromHistory(history, rulesConfig);
+    var records = recalculateRecordsFromHistory(history, rulesConfig, categories);
     return {
         historyJson: JSON.stringify(history),
         recordsJson: JSON.stringify(records)
     };
 }
 
-function deleteSessionAt(historyJson, origIndex, rulesConfig) {
+function deleteSessionAt(historyJson, origIndex, rulesConfig, categories) {
     var history = parseHistory(historyJson);
     if (origIndex < 0 || origIndex >= history.length) {
         return null;
     }
     history.splice(origIndex, 1);
-    var records = recalculateRecordsFromHistory(history, rulesConfig);
+    var records = recalculateRecordsFromHistory(history, rulesConfig, categories);
     return {
         historyJson: JSON.stringify(history),
         recordsJson: JSON.stringify(records)
