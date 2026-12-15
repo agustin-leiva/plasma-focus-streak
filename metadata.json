@@ -16,7 +16,7 @@
         "License": "GPL-3.0-or-later",
         "Name": "Focus Timer & Streaks",
         "Name[es]": "Focus Timer & Streaks",
-        "Version": "1.0.0",
+        "Version": "1.1.0",
         "Website": "https://github.com/agustin-leiva/plasma-focus-streak"
     },
     "KPackageStructure": "Plasma/Applet",
