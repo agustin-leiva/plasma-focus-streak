@@ -15,13 +15,15 @@ Item {
     property int projectionDays: 5
     property string fitMode: "auto"     // "auto" | "linear" | "curve"
     property string unitSuffix: "m"
+    property bool isPerSession: false
 
-    readonly property var forecastData: Reg.computeForecast(historyPoints, projectionDays, fitMode, new Date())
+    readonly property var forecastData: Reg.computeForecast(historyPoints, projectionDays, fitMode, new Date(), isPerSession)
     property int hoveredIndex: -1       // 0 .. historyPoints.length + forecastPoints.length - 1
 
     onHistoryPointsChanged: { hoveredIndex = -1; plotCanvas.requestPaint(); }
     onProjectionDaysChanged: plotCanvas.requestPaint()
     onFitModeChanged: plotCanvas.requestPaint()
+    onIsPerSessionChanged: plotCanvas.requestPaint()
     onHoveredIndexChanged: plotCanvas.requestPaint()
     onWidthChanged: plotCanvas.requestPaint()
     onHeightChanged: plotCanvas.requestPaint()

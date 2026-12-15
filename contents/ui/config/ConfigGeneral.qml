@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import org.kde.plasma.plasmoid
 import org.kde.kcmutils as KCMUtils
 import org.kde.kirigami as Kirigami
 
@@ -12,14 +13,14 @@ KCMUtils.SimpleKCM {
     property string cfg_language: "auto"
     property string cfg_iconClickAction: "toggle"
     property string cfg_textClickAction: "popup"
+    property alias cfg_showPanelIcon: showPanelIconCheck.checked
+    property alias cfg_showPanelTime: showPanelTimeCheck.checked
     property alias cfg_showPanelProgressBar: showPanelProgressCheck.checked
     property alias cfg_hidePanelTimeWhenPinned: hidePanelTimePinnedCheck.checked
     property alias cfg_hidePanelBarWhenPinned: hidePanelBarPinnedCheck.checked
     property alias cfg_showClockAnimation: showClockAnimCheck.checked
     property string cfg_popupSizePreset: "normal"
 
-    property alias cfg_windowProgressBarWidthPercent: winBarLengthSpin.value
-    property alias cfg_windowProgressBarThickness: winBarThicknessSpin.value
     property alias cfg_windowEdgeMargin: winEdgeMarginSpin.value
     property alias cfg_windowTimeBarSpacing: winTimeBarSpacingSpin.value
 
@@ -31,12 +32,19 @@ KCMUtils.SimpleKCM {
     property alias cfg_keepRingOnShrink: keepRingCheck.checked
 
     property alias cfg_sendNotifications: sendNotificationsCheck.checked
+    property alias cfg_notifyStreakBroken: notifyStreakCheck.checked
+    property alias cfg_notifyCategoryRecord: notifyCatRecCheck.checked
+    property alias cfg_notifyGlobalRecord: notifyGlobalRecCheck.checked
     property alias cfg_playSoundOnFinish: playSoundCheck.checked
     property alias cfg_soundPath: soundPathField.text
     property alias cfg_registerAppLauncher: registerAppLauncherCheck.checked
 
     function t(key) {
-        return I18n.tr(key, cfg_language);
+        var lang = cfg_language;
+        if (lang === "auto" && typeof Plasmoid !== "undefined" && Plasmoid && Plasmoid.configuration) {
+            lang = Plasmoid.configuration.language || "auto";
+        }
+        return I18n.tr(key, lang);
     }
 
     Kirigami.FormLayout {
@@ -52,6 +60,47 @@ KCMUtils.SimpleKCM {
             valueRole: "value"
             currentIndex: cfgGeneral.cfg_language === "es" ? 1 : (cfgGeneral.cfg_language === "en" ? 2 : 0)
             onActivated: cfgGeneral.cfg_language = currentValue
+        }
+
+        // ==================== PANEL BAR ====================
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgGeneral.t("cfgGroupPanelClicks")
+        }
+
+        ColumnLayout {
+            Kirigami.FormData.label: cfgGeneral.t("cfgShowShort")
+            spacing: 4
+
+            QQC2.CheckBox {
+                id: showPanelIconCheck
+                text: cfgGeneral.t("cfgItemClockIcon")
+            }
+
+            QQC2.CheckBox {
+                id: showPanelTimeCheck
+                text: cfgGeneral.t("cfgItemTimeDigits")
+            }
+
+            QQC2.CheckBox {
+                id: showPanelProgressCheck
+                text: cfgGeneral.t("cfgItemProgressBar")
+            }
+        }
+
+        ColumnLayout {
+            Kirigami.FormData.label: cfgGeneral.t("cfgGroupWhenPinned")
+            spacing: 4
+
+            QQC2.CheckBox {
+                id: hidePanelTimePinnedCheck
+                text: cfgGeneral.t("cfgItemHidePanelTime")
+            }
+
+            QQC2.CheckBox {
+                id: hidePanelBarPinnedCheck
+                text: cfgGeneral.t("cfgItemHidePanelBar")
+            }
         }
 
         QQC2.ComboBox {
@@ -78,24 +127,10 @@ KCMUtils.SimpleKCM {
             onActivated: cfgGeneral.cfg_textClickAction = currentValue
         }
 
-        QQC2.CheckBox {
-            id: showPanelProgressCheck
-            Kirigami.FormData.label: cfgGeneral.t("cfgShowPanelBar")
-        }
-
-        QQC2.CheckBox {
-            id: hidePanelTimePinnedCheck
-            Kirigami.FormData.label: cfgGeneral.t("cfgHidePanelTimePinned")
-        }
-
-        QQC2.CheckBox {
-            id: hidePanelBarPinnedCheck
-            Kirigami.FormData.label: cfgGeneral.t("cfgHidePanelBarPinned")
-        }
-
-        QQC2.CheckBox {
-            id: showClockAnimCheck
-            Kirigami.FormData.label: cfgGeneral.t("cfgShowClockAnim")
+        // ==================== MINIMAL WINDOW ====================
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgGeneral.t("cfgSectionMinimalWindow")
         }
 
         QQC2.ComboBox {
@@ -111,24 +146,10 @@ KCMUtils.SimpleKCM {
             onActivated: cfgGeneral.cfg_popupSizePreset = currentValue
         }
 
-        Kirigami.Separator {
-            Kirigami.FormData.isSection: true
-            Kirigami.FormData.label: cfgGeneral.t("cfgSectionWindowBar")
-        }
-
-        QQC2.SpinBox {
-            id: winBarLengthSpin
-            from: 20
-            to: 100
-            stepSize: 5
-            Kirigami.FormData.label: cfgGeneral.t("cfgWinBarLength")
-        }
-
-        QQC2.SpinBox {
-            id: winBarThicknessSpin
-            from: 2
-            to: 60
-            Kirigami.FormData.label: cfgGeneral.t("cfgWinBarThickness")
+        QQC2.CheckBox {
+            id: showClockAnimCheck
+            Kirigami.FormData.label: cfgGeneral.t("cfgShowShort")
+            text: cfgGeneral.t("cfgKeepRing")
         }
 
         QQC2.SpinBox {
@@ -180,18 +201,44 @@ KCMUtils.SimpleKCM {
             }
         }
 
+        // ==================== NOTIFICATIONS & SOUND ====================
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgGeneral.t("cfgGroupNotifications")
         }
 
-        QQC2.CheckBox {
-            id: sendNotificationsCheck
-            Kirigami.FormData.label: cfgGeneral.t("cfgNotifications")
+        ColumnLayout {
+            Kirigami.FormData.label: cfgGeneral.t("cfgNotifyOnLabel")
+            spacing: 4
+
+            QQC2.CheckBox {
+                id: sendNotificationsCheck
+                text: cfgGeneral.t("cfgItemNotifyFinish")
+            }
+
+            QQC2.CheckBox {
+                id: notifyStreakCheck
+                enabled: sendNotificationsCheck.checked
+                text: cfgGeneral.t("cfgItemNotifyStreak")
+            }
+
+            QQC2.CheckBox {
+                id: notifyCatRecCheck
+                enabled: sendNotificationsCheck.checked
+                text: cfgGeneral.t("cfgItemNotifyCatRec")
+            }
+
+            QQC2.CheckBox {
+                id: notifyGlobalRecCheck
+                enabled: sendNotificationsCheck.checked
+                text: cfgGeneral.t("cfgItemNotifyGlobalRec")
+            }
         }
 
         QQC2.CheckBox {
             id: playSoundCheck
-            Kirigami.FormData.label: cfgGeneral.t("cfgPlaySound")
+            Kirigami.FormData.label: cfgGeneral.t("cfgSoundOnFinishLabel")
+            text: cfgGeneral.t("cfgItemPlaySound")
         }
 
         QQC2.TextField {
@@ -201,13 +248,15 @@ KCMUtils.SimpleKCM {
             Kirigami.FormData.label: cfgGeneral.t("cfgSoundPath")
         }
 
+        // ==================== SYSTEM INTEGRATION ====================
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgGeneral.t("cfgGroupSystem")
         }
 
         QQC2.CheckBox {
             id: registerAppLauncherCheck
-            Kirigami.FormData.label: cfgGeneral.t("cfgRegisterAppLauncher")
+            text: cfgGeneral.t("cfgItemAppLauncher")
         }
     }
 }

@@ -8,36 +8,90 @@ import org.kde.kirigami as Kirigami
 import "../code/TimerEngine.js" as Engine
 import "../code/StreakStore.js" as Store
 
-// Fokus-inspired Hub view with user-configurable tabs (Timer, Pomodoro, Stopwatch, Streaks, History)
-// and persistent last-opened sub-tabs in both Streaks and History.
+// Hub view with user-configurable tabs, Hub font scaling, full Category management + per-category presets,
+// mode usage analytics (total time, most used category & preset), clickable Stopwatch category breakdown,
+// and Streaks chart supporting both Daily points and Per-Session points.
 ColumnLayout {
     id: hubRoot
 
     required property var appletRoot
+    signal switchToMinimalRequested()
 
-    spacing: Kirigami.Units.smallSpacing
+    readonly property real fs: Math.max(0.75, Math.min(1.45, (Plasmoid.configuration.hubFontScale || 100) / 100.0))
+    readonly property int smallPx: Math.max(9, Math.round(Kirigami.Theme.smallFont.pixelSize * fs))
+    readonly property int basePx: Math.max(10, Math.round(Kirigami.Theme.defaultFont.pixelSize * fs))
 
-    // Dynamically built list of visible Hub tabs based on user Settings
+    spacing: 6
+
+    // Category management inline bar state
+    property string catEditState: "" // "" | "add" | "rename"
+
+    readonly property var activeCategoryChoices: {
+        var opts = [{ value: "", text: appletRoot.t("uncategorized") }];
+        var cats = appletRoot.categoriesList;
+        for (var i = 0; i < cats.length; i++) {
+            opts.push({ value: cats[i].id, text: cats[i].name });
+        }
+        return opts;
+    }
+
+    readonly property string currentHubMode: (activeTabId === "timer" || activeTabId === "pomodoro" || activeTabId === "stopwatch")
+        ? activeTabId
+        : appletRoot.currentMode
+
+    readonly property string tabModeCatId: currentHubMode === "timer"
+        ? appletRoot.timerCatId
+        : (currentHubMode === "pomodoro" ? appletRoot.pomodoroCatId : appletRoot.stopwatchCatId)
+
+    readonly property string tabModeCatName: currentHubMode === "timer"
+        ? appletRoot.timerCatName
+        : (currentHubMode === "pomodoro" ? appletRoot.pomodoroCatName : appletRoot.stopwatchCatName)
+
+    readonly property int activeCategoryChoiceIdx: {
+        var cur = tabModeCatId;
+        for (var i = 0; i < activeCategoryChoices.length; i++) {
+            if (activeCategoryChoices[i].value === cur) return i;
+        }
+        return 0;
+    }
+
+    readonly property var streakCategoryChoices: {
+        var opts = [
+            { value: "__all__", text: appletRoot.t("allCategories") },
+            { value: "", text: appletRoot.t("uncategorized") }
+        ];
+        var cats = appletRoot.categoriesList;
+        for (var i = 0; i < cats.length; i++) {
+            opts.push({ value: cats[i].id, text: cats[i].name });
+        }
+        return opts;
+    }
+
+    readonly property string activeStreaksCategory: {
+        var saved = Plasmoid.configuration.lastStreaksCategory;
+        if (saved === undefined || saved === null) return "__all__";
+        for (var i = 0; i < streakCategoryChoices.length; i++) {
+            if (streakCategoryChoices[i].value === saved) return saved;
+        }
+        return "__all__";
+    }
+
+    readonly property int activeStreaksCategoryIdx: {
+        for (var i = 0; i < streakCategoryChoices.length; i++) {
+            if (streakCategoryChoices[i].value === activeStreaksCategory) return i;
+        }
+        return 0;
+    }
+
+    // Dynamic Hub tabs
     readonly property var visibleHubTabs: {
         var tabs = [];
-        if (Plasmoid.configuration.hubShowTimer) {
-            tabs.push({ id: "timer", label: appletRoot.t("modeTimer") });
-        }
-        if (Plasmoid.configuration.hubShowPomodoro) {
-            tabs.push({ id: "pomodoro", label: appletRoot.t("modePomodoro") });
-        }
-        if (Plasmoid.configuration.hubShowStopwatch) {
-            tabs.push({ id: "stopwatch", label: appletRoot.t("modeStopwatch") });
-        }
-        if (Plasmoid.configuration.hubShowStreaks) {
-            tabs.push({ id: "streaks", label: appletRoot.t("tabStreaks") });
-        }
-        if (Plasmoid.configuration.hubShowHistory) {
-            tabs.push({ id: "history", label: appletRoot.t("tabHistory") });
-        }
-        if (tabs.length === 0) {
-            tabs.push({ id: "timer", label: appletRoot.t("modeTimer") });
-        }
+        if (Plasmoid.configuration.hubShowTimer) tabs.push({ id: "timer", label: appletRoot.t("modeTimer") });
+        if (Plasmoid.configuration.hubShowPomodoro) tabs.push({ id: "pomodoro", label: appletRoot.t("modePomodoro") });
+        if (Plasmoid.configuration.hubShowStopwatch) tabs.push({ id: "stopwatch", label: appletRoot.t("modeStopwatch") });
+        if (Plasmoid.configuration.hubShowStreaks) tabs.push({ id: "streaks", label: appletRoot.t("tabStreaks") });
+        if (Plasmoid.configuration.hubShowHistory) tabs.push({ id: "history", label: appletRoot.t("tabHistory") });
+        if (tabs.length === 0) tabs.push({ id: "timer", label: appletRoot.t("modeTimer") });
         return tabs;
     }
 
@@ -56,24 +110,14 @@ ColumnLayout {
         return 0;
     }
 
-    // Dynamically built list of visible Streak sub-filters based on user Settings
+    // Dynamic Streak sub-filters
     readonly property var visibleStreakFilters: {
         var arr = [];
-        if (Plasmoid.configuration.streaksShowAll) {
-            arr.push({ id: "all", label: appletRoot.t("filterAll") });
-        }
-        if (Plasmoid.configuration.streaksShowTimer) {
-            arr.push({ id: "timer", label: appletRoot.t("modeTimer") });
-        }
-        if (Plasmoid.configuration.streaksShowPomodoro) {
-            arr.push({ id: "pomodoro", label: appletRoot.t("modePomodoro") });
-        }
-        if (Plasmoid.configuration.streaksShowStopwatch) {
-            arr.push({ id: "stopwatch", label: appletRoot.t("modeStopwatch") });
-        }
-        if (arr.length === 0) {
-            arr.push({ id: "all", label: appletRoot.t("filterAll") });
-        }
+        if (Plasmoid.configuration.streaksShowAll) arr.push({ id: "all", label: appletRoot.t("filterAll") });
+        if (Plasmoid.configuration.streaksShowTimer) arr.push({ id: "timer", label: appletRoot.t("modeTimer") });
+        if (Plasmoid.configuration.streaksShowPomodoro) arr.push({ id: "pomodoro", label: appletRoot.t("modePomodoro") });
+        if (Plasmoid.configuration.streaksShowStopwatch) arr.push({ id: "stopwatch", label: appletRoot.t("modeStopwatch") });
+        if (arr.length === 0) arr.push({ id: "all", label: appletRoot.t("filterAll") });
         return arr;
     }
 
@@ -85,18 +129,184 @@ ColumnLayout {
         return visibleStreakFilters[0].id;
     }
 
+    readonly property string timerCatKey: appletRoot.timerCatId !== "" ? appletRoot.timerCatId : "__all__"
+    readonly property string pomodoroCatKey: appletRoot.pomodoroCatId !== "" ? appletRoot.pomodoroCatId : "__all__"
+    readonly property string stopwatchCatKey: appletRoot.stopwatchCatId !== "" ? appletRoot.stopwatchCatId : "__all__"
+
     readonly property var currentFilterStats: Store.computeModeStats(
         appletRoot.historyArr,
         appletRoot.recordsObj,
         activeStreakFilter,
-        appletRoot.streakRulesCfg
+        appletRoot.streakRulesCfg,
+        activeStreaksCategory,
+        appletRoot.categoriesList
     )
 
-    readonly property var timerStats: Store.computeModeStats(appletRoot.historyArr, appletRoot.recordsObj, "timer", appletRoot.streakRulesCfg)
-    readonly property var pomodoroStats: Store.computeModeStats(appletRoot.historyArr, appletRoot.recordsObj, "pomodoro", appletRoot.streakRulesCfg)
-    readonly property var stopwatchStats: Store.computeModeStats(appletRoot.historyArr, appletRoot.recordsObj, "stopwatch", appletRoot.streakRulesCfg)
+    readonly property var timerStats: Store.computeModeStats(appletRoot.historyArr, appletRoot.recordsObj, "timer", appletRoot.streakRulesCfg, timerCatKey, appletRoot.categoriesList)
+    readonly property var pomodoroStats: Store.computeModeStats(appletRoot.historyArr, appletRoot.recordsObj, "pomodoro", appletRoot.streakRulesCfg, pomodoroCatKey, appletRoot.categoriesList)
+    readonly property var stopwatchStats: Store.computeModeStats(appletRoot.historyArr, appletRoot.recordsObj, "stopwatch", appletRoot.streakRulesCfg, stopwatchCatKey, appletRoot.categoriesList)
 
-    // Segmented Mode Navigation Bar (hidden cleanly if user only keeps 1 tab enabled)
+    readonly property var timerUsage: Store.computeModeUsageSummary(appletRoot.historyArr, appletRoot.categoriesList, "timer", appletRoot.timerCatId, appletRoot.t("uncategorized"), Engine.formatDuration)
+    readonly property var pomodoroUsage: Store.computeModeUsageSummary(appletRoot.historyArr, appletRoot.categoriesList, "pomodoro", appletRoot.pomodoroCatId, appletRoot.t("uncategorized"), Engine.formatDuration)
+    readonly property var stopwatchUsage: Store.computeModeUsageSummary(appletRoot.historyArr, appletRoot.categoriesList, "stopwatch", appletRoot.stopwatchCatId, appletRoot.t("uncategorized"), Engine.formatDuration)
+    readonly property var stopwatchCatBreakdown: Store.computeCategoryBreakdown(appletRoot.historyArr, appletRoot.categoriesList, "stopwatch", appletRoot.t("uncategorized"))
+
+    // Save Timer / Pomodoro presets to that mode's selected category (or global when Unspecified)
+    function updateActiveTimerPresets(nextArr) {
+        if (appletRoot.timerCatId !== "") {
+            Plasmoid.configuration.categoriesJson = Store.saveCategoryTimerPresets(
+                Plasmoid.configuration.categoriesJson,
+                appletRoot.timerCatId,
+                nextArr
+            );
+        } else {
+            Plasmoid.configuration.timerPresetsJson = JSON.stringify(nextArr);
+        }
+    }
+
+    function updateActivePomodoroPresets(nextArr) {
+        if (appletRoot.pomodoroCatId !== "") {
+            Plasmoid.configuration.categoriesJson = Store.saveCategoryPomodoroPresets(
+                Plasmoid.configuration.categoriesJson,
+                appletRoot.pomodoroCatId,
+                nextArr
+            );
+        } else {
+            Plasmoid.configuration.pomodoroPresetsJson = JSON.stringify(nextArr);
+        }
+    }
+
+    function submitCategoryEdit(textVal) {
+        var trimmed = String(textVal || "").trim();
+        if (!trimmed) {
+            catEditState = "";
+            return;
+        }
+        if (catEditState === "add") {
+            var res = Store.addCategory(Plasmoid.configuration.categoriesJson, trimmed);
+            if (res) {
+                Plasmoid.configuration.categoriesJson = res.categoriesJson;
+                appletRoot.selectModeCategory(currentHubMode, res.newId);
+            }
+        } else if (catEditState === "rename" && tabModeCatId !== "") {
+            var ren = Store.renameCategory(Plasmoid.configuration.categoriesJson, tabModeCatId, trimmed);
+            if (ren) {
+                Plasmoid.configuration.categoriesJson = ren;
+            }
+        }
+        catEditState = "";
+    }
+
+    function deleteActiveCategory() {
+        var targetId = tabModeCatId;
+        if (targetId === "") return;
+        var del = Store.deleteCategory(
+            Plasmoid.configuration.categoriesJson,
+            Plasmoid.configuration.sessionsHistoryJson,
+            targetId
+        );
+        if (del) {
+            Plasmoid.configuration.categoriesJson = del.categoriesJson;
+            Plasmoid.configuration.sessionsHistoryJson = del.historyJson;
+            if (Plasmoid.configuration.timerCategoryId === targetId) Plasmoid.configuration.timerCategoryId = "";
+            if (Plasmoid.configuration.pomodoroCategoryId === targetId) Plasmoid.configuration.pomodoroCategoryId = "";
+            if (Plasmoid.configuration.stopwatchCategoryId === targetId) Plasmoid.configuration.stopwatchCategoryId = "";
+            if (Plasmoid.configuration.activeCategoryId === targetId) Plasmoid.configuration.activeCategoryId = "";
+        }
+        catEditState = "";
+    }
+
+    // Reusable Category Selector + Inline Add/Rename/Delete bar for Timer, Pomodoro & Stopwatch
+    component CategorySelectorBar: ColumnLayout {
+        spacing: 4
+        Layout.fillWidth: true
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 4
+
+            Kirigami.Icon {
+                Layout.preferredWidth: 15
+                Layout.preferredHeight: 15
+                source: "tag"
+            }
+
+            QQC2.ComboBox {
+                Layout.fillWidth: true
+                font.pixelSize: hubRoot.smallPx
+                model: hubRoot.activeCategoryChoices
+                textRole: "text"
+                valueRole: "value"
+                currentIndex: hubRoot.activeCategoryChoiceIdx
+                onActivated: hubRoot.appletRoot.selectModeCategory(hubRoot.currentHubMode, currentValue)
+            }
+
+            PlasmaComponents.ToolButton {
+                icon.name: "list-add"
+                implicitWidth: 26
+                implicitHeight: 26
+                PlasmaComponents.ToolTip.text: hubRoot.appletRoot.t("newCategoryPlaceholder")
+                PlasmaComponents.ToolTip.visible: hovered
+                onClicked: {
+                    catNameField.text = "";
+                    hubRoot.catEditState = (hubRoot.catEditState === "add") ? "" : "add";
+                }
+            }
+
+            PlasmaComponents.ToolButton {
+                visible: hubRoot.tabModeCatId !== ""
+                icon.name: "document-edit"
+                implicitWidth: 26
+                implicitHeight: 26
+                PlasmaComponents.ToolTip.text: hubRoot.appletRoot.t("renameBtn")
+                PlasmaComponents.ToolTip.visible: hovered
+                onClicked: {
+                    catNameField.text = hubRoot.tabModeCatName;
+                    hubRoot.catEditState = (hubRoot.catEditState === "rename") ? "" : "rename";
+                }
+            }
+
+            PlasmaComponents.ToolButton {
+                visible: hubRoot.tabModeCatId !== ""
+                icon.name: "edit-delete-remove"
+                implicitWidth: 26
+                implicitHeight: 26
+                onClicked: hubRoot.deleteActiveCategory()
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: hubRoot.catEditState !== ""
+            spacing: 4
+
+            QQC2.TextField {
+                id: catNameField
+                Layout.fillWidth: true
+                font.pixelSize: hubRoot.smallPx
+                placeholderText: hubRoot.catEditState === "rename"
+                    ? hubRoot.appletRoot.t("renameCategoryPlaceholder")
+                    : hubRoot.appletRoot.t("newCategoryPlaceholder")
+                onAccepted: hubRoot.submitCategoryEdit(text)
+            }
+
+            PlasmaComponents.Button {
+                icon.name: "dialog-ok-apply"
+                text: hubRoot.catEditState === "rename"
+                    ? hubRoot.appletRoot.t("renameBtn")
+                    : hubRoot.appletRoot.t("addCategoryBtn")
+                font.pixelSize: hubRoot.smallPx
+                onClicked: hubRoot.submitCategoryEdit(catNameField.text)
+            }
+
+            PlasmaComponents.ToolButton {
+                icon.name: "dialog-cancel"
+                onClicked: hubRoot.catEditState = ""
+            }
+        }
+    }
+
+    // Segmented Mode Navigation Bar
     PlasmaComponents.TabBar {
         id: navBar
         Layout.fillWidth: true
@@ -110,12 +320,18 @@ ColumnLayout {
                 required property var modelData
                 text: modelData.label
                 width: Math.max(implicitWidth, Math.floor(navBar.width / Math.max(1, hubRoot.visibleHubTabs.length)))
-                font.pixelSize: hubRoot.visibleHubTabs.length >= 5
-                    ? Kirigami.Theme.smallFont.pixelSize
-                    : Kirigami.Theme.defaultFont.pixelSize
-                onClicked: Plasmoid.configuration.lastHubTabId = modelData.id
+                font.pixelSize: hubRoot.visibleHubTabs.length >= 5 ? hubRoot.smallPx : hubRoot.basePx
+                onClicked: {
+                    hubRoot.catEditState = "";
+                    Plasmoid.configuration.lastHubTabId = modelData.id;
+                }
             }
         }
+    }
+
+    // Shared Category Selector across Timer, Pomodoro, and Stopwatch tabs
+    CategorySelectorBar {
+        visible: hubRoot.activeTabId === "timer" || hubRoot.activeTabId === "pomodoro" || hubRoot.activeTabId === "stopwatch"
     }
 
     Item {
@@ -126,29 +342,49 @@ ColumnLayout {
         ColumnLayout {
             anchors.fill: parent
             visible: hubRoot.activeTabId === "timer"
-            spacing: Kirigami.Units.smallSpacing
+            spacing: 6
 
+            // Streak + Usage Totals & Most Used Summary Card
             Rectangle {
                 Layout.fillWidth: true
-                height: 30
+                implicitHeight: timerInfoCol.implicitHeight + 10
                 radius: Kirigami.Units.cornerRadius
-                color: Qt.alpha(Kirigami.Theme.highlightColor, 0.12)
+                color: Qt.alpha(Kirigami.Theme.highlightColor, 0.11)
 
-                RowLayout {
+                ColumnLayout {
+                    id: timerInfoCol
                     anchors.fill: parent
-                    anchors.leftMargin: Kirigami.Units.smallSpacing * 1.5
-                    anchors.rightMargin: Kirigami.Units.smallSpacing * 1.5
+                    anchors.margins: 5
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+                    spacing: 2
 
-                    PlasmaComponents.Label {
-                        text: "🔥 " + hubRoot.appletRoot.t("currentStreak") + ": " + hubRoot.appletRoot.t("daysUnit", hubRoot.timerStats.currentStreak)
-                        font.weight: Font.DemiBold
-                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                    RowLayout {
+                        Layout.fillWidth: true
+                        PlasmaComponents.Label {
+                            text: "🔥 " + hubRoot.appletRoot.t("currentStreak") + ": " + hubRoot.appletRoot.t("daysUnit", hubRoot.timerStats.currentStreak)
+                            font.weight: Font.DemiBold
+                            font.pixelSize: hubRoot.smallPx
+                        }
+                        Item { Layout.fillWidth: true }
+                        PlasmaComponents.Label {
+                            text: hubRoot.appletRoot.t("catTotalLabel", Engine.formatTotalTime(hubRoot.timerUsage.activeCatSec))
+                                + " • " + hubRoot.appletRoot.t("totalTimeLabel", Engine.formatTotalTime(hubRoot.timerUsage.totalModeSec))
+                            font.pixelSize: hubRoot.smallPx
+                            opacity: 0.88
+                        }
                     }
-                    Item { Layout.fillWidth: true }
-                    PlasmaComponents.Label {
-                        text: hubRoot.appletRoot.t("bestStreak") + ": " + hubRoot.appletRoot.t("daysUnit", hubRoot.timerStats.bestStreak)
-                        font: Kirigami.Theme.smallFont
-                        opacity: 0.8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        PlasmaComponents.Label {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: hubRoot.appletRoot.t("topCatLabel", hubRoot.timerUsage.topCategoryName || hubRoot.appletRoot.t("noneYet"))
+                                + " • " + hubRoot.appletRoot.t("topPresetLabel", hubRoot.timerUsage.topPresetLabel || hubRoot.appletRoot.t("noneYet"))
+                            font.pixelSize: Math.max(8, hubRoot.smallPx - 1)
+                            opacity: 0.75
+                        }
                     }
                 }
             }
@@ -163,6 +399,16 @@ ColumnLayout {
                     width: timerScroll.availableWidth
                     spacing: Kirigami.Units.smallSpacing
 
+                    PlasmaComponents.Label {
+                        visible: hubRoot.appletRoot.timerPresets.length === 0
+                        width: timerScroll.availableWidth
+                        horizontalAlignment: Text.AlignHCenter
+                        topPadding: 14
+                        text: hubRoot.appletRoot.t("noCategoryPresets")
+                        font.pixelSize: hubRoot.smallPx
+                        opacity: 0.65
+                    }
+
                     Repeater {
                         model: hubRoot.appletRoot.timerPresets
 
@@ -171,7 +417,7 @@ ColumnLayout {
                             required property int modelData
 
                             width: Math.max(96, Math.floor((parent.width - Kirigami.Units.smallSpacing) / 2))
-                            height: 38
+                            height: Math.max(36, Math.round(36 * hubRoot.fs))
                             radius: Kirigami.Units.cornerRadius
                             color: Qt.alpha(Kirigami.Theme.textColor, presetHover.containsMouse ? 0.14 : 0.07)
                             border.width: 1
@@ -188,17 +434,18 @@ ColumnLayout {
                                     text: "⏱ " + Engine.formatDuration(modelData, false)
                                     font.features: ({ "tnum": 1 })
                                     font.weight: Font.DemiBold
+                                    font.pixelSize: hubRoot.basePx
                                 }
 
                                 PlasmaComponents.ToolButton {
-                                    visible: hubRoot.appletRoot.timerPresets.length > 1
+                                    visible: hubRoot.appletRoot.timerCatId !== "" || hubRoot.appletRoot.timerPresets.length > 1
                                     icon.name: "edit-delete-remove"
                                     implicitWidth: 24
                                     implicitHeight: 24
                                     onClicked: {
                                         var next = hubRoot.appletRoot.timerPresets.slice();
                                         next.splice(index, 1);
-                                        Plasmoid.configuration.timerPresetsJson = JSON.stringify(next);
+                                        hubRoot.updateActiveTimerPresets(next);
                                     }
                                 }
                             }
@@ -213,7 +460,7 @@ ColumnLayout {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     hubRoot.appletRoot.startTimerPreset(modelData);
-                                    hubRoot.appletRoot.showHubView = false;
+                                    hubRoot.switchToMinimalRequested();
                                 }
                             }
                         }
@@ -234,22 +481,20 @@ ColumnLayout {
 
                 PlasmaComponents.Label {
                     text: "min"
-                    font: Kirigami.Theme.smallFont
+                    font.pixelSize: hubRoot.smallPx
                 }
 
                 Item { Layout.fillWidth: true }
 
                 PlasmaComponents.Button {
                     icon.name: "list-add"
-                    PlasmaComponents.ToolTip.text: hubRoot.appletRoot.t("addPreset")
-                    PlasmaComponents.ToolTip.visible: hovered
                     onClicked: {
                         var sec = customTimerSpin.value * 60;
                         var arr = hubRoot.appletRoot.timerPresets.slice();
-                        if (arr.indexOf(sec) === -1 && arr.length < 8) {
+                        if (arr.indexOf(sec) === -1 && arr.length < 12) {
                             arr.push(sec);
                             arr.sort(function(a, b) { return a - b; });
-                            Plasmoid.configuration.timerPresetsJson = JSON.stringify(arr);
+                            hubRoot.updateActiveTimerPresets(arr);
                         }
                     }
                 }
@@ -257,9 +502,10 @@ ColumnLayout {
                 PlasmaComponents.Button {
                     icon.name: "media-playback-start"
                     text: hubRoot.appletRoot.t("startCustom")
+                    font.pixelSize: hubRoot.smallPx
                     onClicked: {
                         hubRoot.appletRoot.startTimerPreset(customTimerSpin.value * 60);
-                        hubRoot.appletRoot.showHubView = false;
+                        hubRoot.switchToMinimalRequested();
                     }
                 }
             }
@@ -269,41 +515,71 @@ ColumnLayout {
         ColumnLayout {
             anchors.fill: parent
             visible: hubRoot.activeTabId === "pomodoro"
-            spacing: Kirigami.Units.smallSpacing
+            spacing: 6
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 30
+                implicitHeight: pomoInfoCol.implicitHeight + 10
                 radius: Kirigami.Units.cornerRadius
-                color: Qt.alpha(Kirigami.Theme.highlightColor, 0.12)
+                color: Qt.alpha(Kirigami.Theme.highlightColor, 0.11)
 
-                RowLayout {
+                ColumnLayout {
+                    id: pomoInfoCol
                     anchors.fill: parent
-                    anchors.leftMargin: Kirigami.Units.smallSpacing * 1.5
-                    anchors.rightMargin: Kirigami.Units.smallSpacing * 1.5
+                    anchors.margins: 5
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+                    spacing: 2
 
-                    PlasmaComponents.Label {
-                        text: "🍅 " + hubRoot.appletRoot.t("currentStreak") + ": " + hubRoot.appletRoot.t("daysUnit", hubRoot.pomodoroStats.currentStreak)
-                        font.weight: Font.DemiBold
-                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                    RowLayout {
+                        Layout.fillWidth: true
+                        PlasmaComponents.Label {
+                            text: "🍅 " + hubRoot.appletRoot.t("currentStreak") + ": " + hubRoot.appletRoot.t("daysUnit", hubRoot.pomodoroStats.currentStreak)
+                            font.weight: Font.DemiBold
+                            font.pixelSize: hubRoot.smallPx
+                        }
+                        Item { Layout.fillWidth: true }
+                        PlasmaComponents.Label {
+                            text: hubRoot.appletRoot.t("catTotalLabel", Engine.formatTotalTime(hubRoot.pomodoroUsage.activeCatSec))
+                                + " • " + hubRoot.appletRoot.t("totalTimeLabel", Engine.formatTotalTime(hubRoot.pomodoroUsage.totalModeSec))
+                            font.pixelSize: hubRoot.smallPx
+                            opacity: 0.88
+                        }
                     }
-                    Item { Layout.fillWidth: true }
-                    PlasmaComponents.Label {
-                        text: hubRoot.appletRoot.t("bestStreak") + ": " + hubRoot.appletRoot.t("daysUnit", hubRoot.pomodoroStats.bestStreak)
-                        font: Kirigami.Theme.smallFont
-                        opacity: 0.8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        PlasmaComponents.Label {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: hubRoot.appletRoot.t("topCatLabel", hubRoot.pomodoroUsage.topCategoryName || hubRoot.appletRoot.t("noneYet"))
+                                + " • " + hubRoot.appletRoot.t("topPresetLabel", hubRoot.pomodoroUsage.topPresetLabel || hubRoot.appletRoot.t("noneYet"))
+                            font.pixelSize: Math.max(8, hubRoot.smallPx - 1)
+                            opacity: 0.75
+                        }
                     }
                 }
             }
 
             QQC2.ScrollView {
+                id: pomoScroll
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
 
                 ColumnLayout {
-                    width: parent.width
+                    width: pomoScroll.availableWidth
                     spacing: 6
+
+                    PlasmaComponents.Label {
+                        visible: hubRoot.appletRoot.pomodoroPresets.length === 0
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        topPadding: 14
+                        text: hubRoot.appletRoot.t("noCategoryPresets")
+                        font.pixelSize: hubRoot.smallPx
+                        opacity: 0.65
+                    }
 
                     Repeater {
                         model: hubRoot.appletRoot.pomodoroPresets
@@ -313,7 +589,7 @@ ColumnLayout {
                             required property var modelData
 
                             Layout.fillWidth: true
-                            height: 36
+                            height: Math.max(34, Math.round(35 * hubRoot.fs))
                             radius: Kirigami.Units.cornerRadius
                             color: Qt.alpha(Kirigami.Theme.textColor, pomoHover.containsMouse ? 0.14 : 0.07)
                             border.width: 1
@@ -328,19 +604,20 @@ ColumnLayout {
                                     text: "🍅  " + Engine.formatPomodoroPreset(modelData.focus, modelData.brk)
                                     font.features: ({ "tnum": 1 })
                                     font.weight: Font.DemiBold
+                                    font.pixelSize: hubRoot.basePx
                                 }
 
                                 Item { Layout.fillWidth: true }
 
                                 PlasmaComponents.ToolButton {
-                                    visible: hubRoot.appletRoot.pomodoroPresets.length > 1
+                                    visible: hubRoot.appletRoot.pomodoroCatId !== "" || hubRoot.appletRoot.pomodoroPresets.length > 1
                                     icon.name: "edit-delete-remove"
                                     implicitWidth: 24
                                     implicitHeight: 24
                                     onClicked: {
                                         var next = hubRoot.appletRoot.pomodoroPresets.slice();
                                         next.splice(index, 1);
-                                        Plasmoid.configuration.pomodoroPresetsJson = JSON.stringify(next);
+                                        hubRoot.updateActivePomodoroPresets(next);
                                     }
                                 }
                             }
@@ -355,7 +632,7 @@ ColumnLayout {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     hubRoot.appletRoot.startPomodoroPreset(modelData.focus, modelData.brk);
-                                    hubRoot.appletRoot.showHubView = false;
+                                    hubRoot.switchToMinimalRequested();
                                 }
                             }
                         }
@@ -385,13 +662,11 @@ ColumnLayout {
 
                 PlasmaComponents.Button {
                     icon.name: "list-add"
-                    PlasmaComponents.ToolTip.text: hubRoot.appletRoot.t("addPreset")
-                    PlasmaComponents.ToolTip.visible: hovered
                     onClicked: {
                         var arr = hubRoot.appletRoot.pomodoroPresets.slice();
-                        if (arr.length < 8) {
+                        if (arr.length < 12) {
                             arr.push({ focus: pomoFocusSpin.value, brk: pomoBreakSpin.value });
-                            Plasmoid.configuration.pomodoroPresetsJson = JSON.stringify(arr);
+                            hubRoot.updateActivePomodoroPresets(arr);
                         }
                     }
                 }
@@ -399,112 +674,189 @@ ColumnLayout {
                 PlasmaComponents.Button {
                     icon.name: "media-playback-start"
                     text: hubRoot.appletRoot.t("start")
+                    font.pixelSize: hubRoot.smallPx
                     onClicked: {
                         hubRoot.appletRoot.startPomodoroPreset(pomoFocusSpin.value, pomoBreakSpin.value);
-                        hubRoot.appletRoot.showHubView = false;
+                        hubRoot.switchToMinimalRequested();
                     }
                 }
             }
         }
 
-        // ==================== TAB: STOPWATCH ====================
+        // ==================== TAB: STOPWATCH (WITH CLICKABLE CATEGORY BREAKDOWN!) ====================
         ColumnLayout {
             anchors.fill: parent
             visible: hubRoot.activeTabId === "stopwatch"
-            spacing: Kirigami.Units.smallSpacing
+            spacing: 6
 
+            // Global & Active Category Stopwatch Summary Banner
             Rectangle {
                 Layout.fillWidth: true
-                height: 30
+                implicitHeight: swSummaryCol.implicitHeight + 10
                 radius: Kirigami.Units.cornerRadius
                 color: Qt.alpha(Kirigami.Theme.positiveTextColor, 0.12)
 
-                RowLayout {
+                ColumnLayout {
+                    id: swSummaryCol
                     anchors.fill: parent
-                    anchors.leftMargin: Kirigami.Units.smallSpacing * 1.5
-                    anchors.rightMargin: Kirigami.Units.smallSpacing * 1.5
+                    anchors.margins: 5
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+                    spacing: 2
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        PlasmaComponents.Label {
+                            text: "⏱ " + hubRoot.appletRoot.t("currentStreak") + ": " + hubRoot.appletRoot.t("daysUnit", hubRoot.stopwatchStats.currentStreak)
+                            font.weight: Font.DemiBold
+                            font.pixelSize: hubRoot.smallPx
+                        }
+
+                        Item { Layout.fillWidth: true }
+
+                        PlasmaComponents.Label {
+                            text: hubRoot.appletRoot.t("totalTimeLabel", Engine.formatTotalTime(hubRoot.stopwatchCatBreakdown.globalTotalSec))
+                                + " • " + hubRoot.appletRoot.t("globalMaxLabel",
+                                    hubRoot.stopwatchCatBreakdown.globalMaxSec > 0
+                                        ? Engine.formatDuration(hubRoot.stopwatchCatBreakdown.globalMaxSec, false)
+                                        : hubRoot.appletRoot.t("noneYet"))
+                            font.features: ({ "tnum": 1 })
+                            font.weight: Font.DemiBold
+                            font.pixelSize: hubRoot.smallPx
+                            color: Kirigami.Theme.positiveTextColor
+                        }
+                    }
 
                     PlasmaComponents.Label {
-                        text: "⏱ " + hubRoot.appletRoot.t("currentStreak") + ": " + hubRoot.appletRoot.t("daysUnit", hubRoot.stopwatchStats.currentStreak)
-                        font.weight: Font.DemiBold
-                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                    }
-                    Item { Layout.fillWidth: true }
-                    PlasmaComponents.Label {
-                        text: hubRoot.appletRoot.t("stopwatchRecord") + ": " + Engine.formatDuration(hubRoot.stopwatchStats.stopwatchRecordSec, false)
-                        font.features: ({ "tnum": 1 })
-                        font.weight: Font.DemiBold
-                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
-                        color: Kirigami.Theme.positiveTextColor
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: hubRoot.appletRoot.t("topCatLabel", hubRoot.stopwatchUsage.topCategoryName || hubRoot.appletRoot.t("noneYet"))
+                        font.pixelSize: Math.max(8, hubRoot.smallPx - 1)
+                        opacity: 0.78
                     }
                 }
             }
 
-            Rectangle {
+            // Scrollable Per-Category Breakdown List (click any category to inspect/add/edit its History!)
+            ListView {
+                id: swCatListView
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: Kirigami.Units.cornerRadius
-                color: Qt.alpha(Kirigami.Theme.textColor, 0.05)
-                border.width: 1
-                border.color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
+                clip: true
+                spacing: 4
+                boundsBehavior: Flickable.StopAtBounds
+                model: hubRoot.stopwatchCatBreakdown.rows
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: Kirigami.Units.mediumSpacing
-                    spacing: Kirigami.Units.smallSpacing
+                QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                    policy: QQC2.ScrollBar.AsNeeded
+                }
+
+                delegate: Rectangle {
+                    required property var modelData
+                    width: swCatListView.width - (swCatListView.contentHeight > swCatListView.height ? 10 : 0)
+                    height: Math.max(36, Math.round(36 * hubRoot.fs))
+                    radius: Kirigami.Units.cornerRadius
+                    readonly property bool isSelectedCat: modelData.id === hubRoot.appletRoot.activeCatId
+                    color: isSelectedCat
+                        ? Qt.alpha(Kirigami.Theme.highlightColor, catRowMouse.containsMouse ? 0.22 : 0.14)
+                        : Qt.alpha(Kirigami.Theme.textColor, catRowMouse.containsMouse ? 0.12 : 0.06)
+                    border.width: 1
+                    border.color: isSelectedCat
+                        ? Qt.alpha(Kirigami.Theme.highlightColor, 0.55)
+                        : Qt.alpha(Kirigami.Theme.textColor, 0.12)
 
                     RowLayout {
-                        Layout.fillWidth: true
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 8
+                        spacing: 8
+
+                        Kirigami.Icon {
+                            Layout.preferredWidth: 15
+                            Layout.preferredHeight: 15
+                            source: modelData.id === "" ? "chronometer" : "tag"
+                        }
+
                         PlasmaComponents.Label {
-                            text: hubRoot.appletRoot.t("cfgStopwatchTarget")
-                            font: Kirigami.Theme.smallFont
+                            Layout.fillWidth: true
+                            text: modelData.name
+                            elide: Text.ElideRight
+                            font.weight: parent.parent.isSelectedCat ? Font.Bold : Font.Normal
+                            font.pixelSize: hubRoot.basePx
                         }
-                        Item { Layout.fillWidth: true }
-                        PlasmaComponents.Button {
-                            checkable: true
-                            checked: (Plasmoid.configuration.stopwatchProgressTarget || "record") === "record"
-                            text: hubRoot.appletRoot.t("stopwatchRecord")
-                            onClicked: Plasmoid.configuration.stopwatchProgressTarget = "record"
-                        }
-                        PlasmaComponents.Button {
-                            checkable: true
-                            checked: Plasmoid.configuration.stopwatchProgressTarget === "goal"
-                            text: hubRoot.appletRoot.t("goalTargetLabel", (Plasmoid.configuration.stopwatchGoalMinutes || 30) + "m")
-                            onClicked: Plasmoid.configuration.stopwatchProgressTarget = "goal"
-                        }
-                    }
 
-                    PlasmaComponents.CheckBox {
-                        checked: Plasmoid.configuration.stopwatchAllowPause
-                        text: hubRoot.appletRoot.t("cfgStopwatchPause")
-                        onToggled: Plasmoid.configuration.stopwatchAllowPause = checked
-                    }
+                        PlasmaComponents.Label {
+                            text: Engine.formatTotalTime(modelData.totalSec)
+                            font.features: ({ "tnum": 1 })
+                            font.pixelSize: hubRoot.smallPx
+                            opacity: 0.85
+                        }
 
-                    PlasmaComponents.Label {
-                        font: Kirigami.Theme.smallFont
-                        opacity: 0.78
-                        text: {
-                            var bm = Plasmoid.configuration.breakMode || "proportional";
-                            if (bm === "proportional") {
-                                return hubRoot.appletRoot.t("breakRuleProportional", Plasmoid.configuration.flowRatio || 5);
-                            }
-                            if (bm === "fixed") {
-                                return hubRoot.appletRoot.t("breakRuleFixed", Plasmoid.configuration.fixedBreakMinutes || 5);
-                            }
-                            return hubRoot.appletRoot.t("breakRuleNone");
+                        PlasmaComponents.Label {
+                            text: hubRoot.appletRoot.t(
+                                "maxLabel",
+                                modelData.maxSec > 0 ? Engine.formatDuration(modelData.maxSec, false) : hubRoot.appletRoot.t("noneYet")
+                            )
+                            font.features: ({ "tnum": 1 })
+                            font.weight: Font.DemiBold
+                            font.pixelSize: hubRoot.smallPx
+                            color: modelData.maxSec > 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.textColor
+                        }
+
+                        Kirigami.Icon {
+                            Layout.preferredWidth: 14
+                            Layout.preferredHeight: 14
+                            source: "go-next"
+                            opacity: 0.55
                         }
                     }
 
-                    Item { Layout.fillHeight: true }
-
-                    PlasmaComponents.Button {
-                        Layout.fillWidth: true
-                        icon.name: "chronometer"
-                        text: hubRoot.appletRoot.t("ctxStartStopwatch")
+                    MouseArea {
+                        id: catRowMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            hubRoot.appletRoot.startStopwatch();
-                            hubRoot.appletRoot.showHubView = false;
+                            hubRoot.appletRoot.selectCategory(modelData.id);
+                            hubRoot.appletRoot.jumpToCategoryHistory(modelData.id, "stopwatch");
                         }
+                    }
+
+                    PlasmaComponents.ToolTip.text: hubRoot.appletRoot.t("viewCatHistoryTip")
+                    PlasmaComponents.ToolTip.visible: catRowMouse.containsMouse
+                }
+            }
+
+            // Bottom quick action bar: Target toggle + Start Stopwatch
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                PlasmaComponents.ToolButton {
+                    checkable: true
+                    checked: (Plasmoid.configuration.stopwatchProgressTarget || "record") === "record"
+                    text: hubRoot.appletRoot.t("stopwatchRecord")
+                    font.pixelSize: hubRoot.smallPx
+                    onClicked: Plasmoid.configuration.stopwatchProgressTarget = "record"
+                }
+
+                PlasmaComponents.ToolButton {
+                    checkable: true
+                    checked: Plasmoid.configuration.stopwatchProgressTarget === "goal"
+                    text: hubRoot.appletRoot.t("goalTargetLabel", (Plasmoid.configuration.stopwatchGoalMinutes || 30) + "m")
+                    font.pixelSize: hubRoot.smallPx
+                    onClicked: Plasmoid.configuration.stopwatchProgressTarget = "goal"
+                }
+
+                PlasmaComponents.Button {
+                    Layout.fillWidth: true
+                    icon.name: "chronometer"
+                    text: hubRoot.appletRoot.t("start") + " · " + hubRoot.appletRoot.activeCatName
+                    font.pixelSize: hubRoot.smallPx
+                    onClicked: {
+                        hubRoot.appletRoot.startStopwatch();
+                        hubRoot.switchToMinimalRequested();
                     }
                 }
             }
@@ -514,9 +866,9 @@ ColumnLayout {
         ColumnLayout {
             anchors.fill: parent
             visible: hubRoot.activeTabId === "streaks"
-            spacing: 6
+            spacing: 5
 
-            // Sub-filter pills (remembers last opened filter!)
+            // Mode filter pills
             RowLayout {
                 Layout.fillWidth: true
                 visible: hubRoot.visibleStreakFilters.length > 1
@@ -531,13 +883,13 @@ ColumnLayout {
                         checkable: true
                         checked: hubRoot.activeStreakFilter === modelData.id
                         text: modelData.label
-                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        font.pixelSize: hubRoot.smallPx
                         onClicked: Plasmoid.configuration.lastStreaksFilter = modelData.id
                     }
                 }
             }
 
-            // 4 KPI Summary Cards
+            // 4 KPI Summary Cards (category-aware!)
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
@@ -558,14 +910,16 @@ ColumnLayout {
                         },
                         {
                             title: hubRoot.appletRoot.t("stopwatchRecord"),
-                            val: Engine.formatDuration(hubRoot.currentFilterStats.stopwatchRecordSec, false)
+                            val: hubRoot.currentFilterStats.maxSessionSec > 0
+                                ? Engine.formatDuration(hubRoot.currentFilterStats.maxSessionSec, false)
+                                : hubRoot.appletRoot.t("noneYet")
                         }
                     ]
 
                     delegate: Rectangle {
                         required property var modelData
                         Layout.fillWidth: true
-                        height: 44
+                        height: Math.max(42, Math.round(42 * hubRoot.fs))
                         radius: Kirigami.Units.cornerRadius
                         color: Qt.alpha(Kirigami.Theme.textColor, 0.06)
 
@@ -577,32 +931,60 @@ ColumnLayout {
                                 text: modelData.val
                                 font.weight: Font.Bold
                                 font.features: ({ "tnum": 1 })
-                                font.pixelSize: Kirigami.Theme.smallFont.pixelSize + 1
+                                font.pixelSize: hubRoot.smallPx + 1
                             }
                             PlasmaComponents.Label {
                                 Layout.alignment: Qt.AlignHCenter
                                 text: modelData.title
-                                font.pixelSize: Math.max(9, Kirigami.Theme.smallFont.pixelSize - 2)
-                                opacity: 0.7
+                                font.pixelSize: Math.max(8, hubRoot.smallPx - 2)
+                                opacity: 0.72
                             }
                         }
                     }
                 }
             }
 
-            // Metric + Fit Mode + Window quick selectors
+            // Category Filter + Granularity (Auto / Daily / Per-Session) + Metric + Fit Mode + Window
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 4
 
+                QQC2.ComboBox {
+                    Layout.preferredWidth: 118
+                    font.pixelSize: hubRoot.smallPx
+                    model: hubRoot.streakCategoryChoices
+                    textRole: "text"
+                    valueRole: "value"
+                    currentIndex: hubRoot.activeStreaksCategoryIdx
+                    onActivated: Plasmoid.configuration.lastStreaksCategory = currentValue
+                }
+
+                // Granularity: Auto (Per-Session in Stopwatch, Daily otherwise) / Daily / Per-Session
                 PlasmaComponents.ToolButton {
                     text: {
-                        var m = Plasmoid.configuration.chartMetric || "minutes";
-                        if (m === "sessions") return "📊 " + hubRoot.appletRoot.t("metricSessions");
-                        if (m === "maxSession") return "📊 " + hubRoot.appletRoot.t("metricMaxSession");
-                        return "📊 " + hubRoot.appletRoot.t("metricMinutes");
+                        var g = Plasmoid.configuration.chartGranularity || "auto";
+                        if (g === "session") return "• " + hubRoot.appletRoot.t("granSession");
+                        if (g === "daily") return "• " + hubRoot.appletRoot.t("granDaily");
+                        return "• " + hubRoot.appletRoot.t("granAuto");
                     }
-                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                    font.pixelSize: hubRoot.smallPx
+                    onClicked: {
+                        var cur = Plasmoid.configuration.chartGranularity || "auto";
+                        Plasmoid.configuration.chartGranularity = (cur === "auto")
+                            ? "session"
+                            : (cur === "session" ? "daily" : "auto");
+                    }
+                }
+
+                PlasmaComponents.ToolButton {
+                    visible: !streakChart.effectivePerSession
+                    text: {
+                        var m = Plasmoid.configuration.chartMetric || "minutes";
+                        if (m === "sessions") return hubRoot.appletRoot.t("metricSessions");
+                        if (m === "maxSession") return hubRoot.appletRoot.t("metricMaxSession");
+                        return hubRoot.appletRoot.t("metricMinutes");
+                    }
+                    font.pixelSize: hubRoot.smallPx
                     onClicked: {
                         var cur = Plasmoid.configuration.chartMetric || "minutes";
                         Plasmoid.configuration.chartMetric = (cur === "minutes")
@@ -614,11 +996,11 @@ ColumnLayout {
                 PlasmaComponents.ToolButton {
                     text: {
                         var f = Plasmoid.configuration.chartFitMode || "auto";
-                        if (f === "linear") return "📈 " + hubRoot.appletRoot.t("fitLinear");
-                        if (f === "curve") return "📈 " + hubRoot.appletRoot.t("fitCurve");
-                        return "📈 " + hubRoot.appletRoot.t("fitAuto");
+                        if (f === "linear") return hubRoot.appletRoot.t("fitLinear");
+                        if (f === "curve") return hubRoot.appletRoot.t("fitCurve");
+                        return hubRoot.appletRoot.t("fitAuto");
                     }
-                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                    font.pixelSize: hubRoot.smallPx
                     onClicked: {
                         var cur = Plasmoid.configuration.chartFitMode || "auto";
                         Plasmoid.configuration.chartFitMode = (cur === "auto")
@@ -630,8 +1012,10 @@ ColumnLayout {
                 Item { Layout.fillWidth: true }
 
                 PlasmaComponents.ToolButton {
-                    text: (Plasmoid.configuration.chartWindowDays || 14) + "d / +" + (Plasmoid.configuration.chartProjectionDays || 5) + "d"
-                    font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                    text: (Plasmoid.configuration.chartWindowDays || 14)
+                        + (streakChart.effectivePerSession ? "s" : "d")
+                        + " / +" + (Plasmoid.configuration.chartProjectionDays || 5)
+                    font.pixelSize: hubRoot.smallPx
                     onClicked: {
                         Plasmoid.configuration.chartWindowDays = (Plasmoid.configuration.chartWindowDays === 30) ? 14 : 30;
                     }
@@ -643,28 +1027,48 @@ ColumnLayout {
                 id: streakChart
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.minimumHeight: 115
+                Layout.minimumHeight: 110
                 appletRoot: hubRoot.appletRoot
 
-                readonly property var seriesObj: Store.buildDailySeries(
-                    hubRoot.appletRoot.historyArr,
-                    hubRoot.activeStreakFilter,
-                    Plasmoid.configuration.chartWindowDays || 14,
-                    Plasmoid.configuration.chartMetric || "minutes",
-                    hubRoot.appletRoot.streakRulesCfg
-                )
+                readonly property bool effectivePerSession: {
+                    var g = Plasmoid.configuration.chartGranularity || "auto";
+                    if (g === "session") return true;
+                    if (g === "daily") return false;
+                    // "auto": Stopwatch plots individual sessions; Timer/Pomodoro/All plot daily totals
+                    return hubRoot.activeStreakFilter === "stopwatch";
+                }
 
+                readonly property var seriesObj: effectivePerSession
+                    ? Store.buildSessionSeries(
+                        hubRoot.appletRoot.historyArr,
+                        hubRoot.activeStreakFilter,
+                        Plasmoid.configuration.chartWindowDays || 14,
+                        hubRoot.appletRoot.streakRulesCfg,
+                        hubRoot.activeStreaksCategory,
+                        hubRoot.appletRoot.categoriesList
+                    )
+                    : Store.buildDailySeries(
+                        hubRoot.appletRoot.historyArr,
+                        hubRoot.activeStreakFilter,
+                        Plasmoid.configuration.chartWindowDays || 14,
+                        Plasmoid.configuration.chartMetric || "minutes",
+                        hubRoot.appletRoot.streakRulesCfg,
+                        hubRoot.activeStreaksCategory,
+                        hubRoot.appletRoot.categoriesList
+                    )
+
+                isPerSession: effectivePerSession
                 historyPoints: seriesObj.points
                 nonZeroCount: seriesObj.nonZeroCount
                 projectionDays: Plasmoid.configuration.chartProjectionDays || 5
                 fitMode: Plasmoid.configuration.chartFitMode || "auto"
-                unitSuffix: (Plasmoid.configuration.chartMetric === "sessions") ? "ses" : "min"
+                unitSuffix: (!effectivePerSession && Plasmoid.configuration.chartMetric === "sessions") ? "ses" : "min"
             }
 
             PlasmaComponents.Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: Math.max(9, Kirigami.Theme.smallFont.pixelSize - 1)
+                font.pixelSize: Math.max(8, hubRoot.smallPx - 1)
                 opacity: 0.8
                 elide: Text.ElideRight
                 text: {
@@ -673,6 +1077,14 @@ ColumnLayout {
                     var trendLabel = slope > 0.35
                         ? hubRoot.appletRoot.t("trendUp")
                         : (slope < -0.35 ? hubRoot.appletRoot.t("trendDown") : hubRoot.appletRoot.t("trendStable"));
+                    if (streakChart.effectivePerSession) {
+                        return hubRoot.appletRoot.t(
+                            "forecastSessionsSummary",
+                            Plasmoid.configuration.chartProjectionDays || 5,
+                            fc.forecastAvg + " min",
+                            trendLabel
+                        );
+                    }
                     var unit = (Plasmoid.configuration.chartMetric === "sessions") ? " ses" : " min";
                     return hubRoot.appletRoot.t(
                         "forecastSummary",

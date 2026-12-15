@@ -18,7 +18,20 @@ KCMUtils.SimpleKCM {
     property string cfg_language: "auto"
     property string cfg_iconClickAction: "toggle"
     property string cfg_textClickAction: "popup"
-    property bool cfg_showPanelProgressBar: true
+    property bool cfg_showPanelIcon: true
+    property bool cfg_showPanelTime: true
+    property bool cfg_showPanelProgressBar: false
+    property bool cfg_panelIconProgressRing: true
+    property int cfg_panelIconSize: 22
+    property string cfg_panelIconSide: "left"
+    property string cfg_panelBarPosition: "bottom"
+    property int cfg_panelBarWidthPercent: 100
+    property int cfg_panelBarThickness: 3
+    property int cfg_panelBarOpacity: 100
+    property string cfg_panelBarColor: ""
+    property int cfg_panelTimeFontScale: 100
+    property bool cfg_panelTimeBold: false
+    property string cfg_panelTimeColor: ""
     property bool cfg_hidePanelTimeWhenPinned: false
     property bool cfg_hidePanelBarWhenPinned: false
     property bool cfg_showClockAnimation: true
@@ -37,12 +50,22 @@ KCMUtils.SimpleKCM {
     property bool cfg_keepRingOnShrink: false
     property int cfg_windowProgressBarWidthPercent: 88
     property int cfg_windowProgressBarThickness: 6
+    property string cfg_windowBarPosition: "bottom"
+    property int cfg_windowBarOpacity: 100
+    property string cfg_windowBarColor: ""
+    property int cfg_windowTimeFontScale: 100
+    property bool cfg_windowTimeBold: true
+    property string cfg_windowTimeColor: ""
     property int cfg_windowEdgeMargin: 6
     property int cfg_windowTimeBarSpacing: 6
     property bool cfg_playSoundOnFinish: true
     property string cfg_soundPath: "/usr/share/sounds/freedesktop/stereo/complete.oga"
     property bool cfg_sendNotifications: true
+    property bool cfg_notifyStreakBroken: true
+    property bool cfg_notifyCategoryRecord: true
+    property bool cfg_notifyGlobalRecord: true
     property bool cfg_registerAppLauncher: false
+    property int cfg_hubFontScale: 100
 
     property string cfg_defaultMode: "timer"
     property int cfg_lastTimerSeconds: 1500
@@ -57,6 +80,15 @@ KCMUtils.SimpleKCM {
     property int cfg_flowRatio: 5
     property int cfg_fixedBreakMinutes: 5
     property bool cfg_autoStartBreak: false
+    property string cfg_stopwatchSavePolicy: "all"
+    property int cfg_stopwatchMinSaveMinutes: 5
+    property string cfg_countdownSavePolicy: "all"
+    property int cfg_countdownMinSaveMinutes: 5
+    property string cfg_activeCategoryId: ""
+    property string cfg_timerCategoryId: ""
+    property string cfg_pomodoroCategoryId: ""
+    property string cfg_stopwatchCategoryId: ""
+    property string cfg_categoriesJson: "[]"
 
     property string cfg_timerPresetsJson: "[900,1500,2700,3600]"
     property string cfg_pomodoroPresetsJson: "[{\"focus\":25,\"brk\":5},{\"focus\":30,\"brk\":5},{\"focus\":50,\"brk\":10},{\"focus\":90,\"brk\":20}]"
@@ -74,6 +106,9 @@ KCMUtils.SimpleKCM {
     property int cfg_chartProjectionDays: 5
     property string cfg_chartFitMode: "linear"
     property string cfg_chartMetric: "minutes"
+    property string cfg_chartGranularity: "auto"
+    property string cfg_lastStreaksCategory: "__all__"
+    property string cfg_lastHistoryCategory: "__all__"
 
     property bool cfg_hubShowTimer: true
     property bool cfg_hubShowPomodoro: true
@@ -88,6 +123,16 @@ KCMUtils.SimpleKCM {
     property bool cfg_historyShowTimer: true
     property bool cfg_historyShowPomodoro: true
     property bool cfg_historyShowStopwatch: true
+    property bool cfg_ctxShowSessionControls: true
+    property bool cfg_ctxShowStopwatch: true
+    property bool cfg_ctxShowTimer: true
+    property bool cfg_ctxShowPomodoro: true
+    property bool cfg_ctxShowCategories: true
+    property bool cfg_ctxShowToggleHub: true
+    property bool cfg_ctxShowToggleRing: true
+    property bool cfg_ctxShowCycleSize: true
+    property bool cfg_ctxShowPin: true
+    property bool cfg_ctxShowSettings: true
     property string cfg_lastHubTabId: "timer"
     property string cfg_lastStreaksFilter: "all"
     property string cfg_lastHistoryFilter: "all"
@@ -118,6 +163,7 @@ KCMUtils.SimpleKCM {
         }
         obj.timerPresetsJson = cfg_timerPresetsJson;
         obj.pomodoroPresetsJson = cfg_pomodoroPresetsJson;
+        obj.categoriesJson = cfg_categoriesJson;
         obj.sessionsHistoryJson = cfg_sessionsHistoryJson;
         obj.recordsJson = cfg_recordsJson;
         return obj;
@@ -144,6 +190,9 @@ KCMUtils.SimpleKCM {
             }
             if (Array.isArray(sec.presets.pomodoroPresets) && sec.presets.pomodoroPresets.length > 0) {
                 cfg_pomodoroPresetsJson = JSON.stringify(sec.presets.pomodoroPresets);
+            }
+            if (Array.isArray(sec.presets.categories) && sec.presets.categories.length > 0) {
+                cfg_categoriesJson = JSON.stringify(sec.presets.categories);
             }
         }
 
@@ -350,7 +399,12 @@ KCMUtils.SimpleKCM {
                     id: impPresetsCheck
                     visible: cfgBackup.detectedInfo !== null && cfgBackup.detectedInfo.hasPresets
                     text: cfgBackup.detectedInfo
-                        ? cfgBackup.t("cfgDetectedPresets", cfgBackup.detectedInfo.timerCount, cfgBackup.detectedInfo.pomoCount)
+                        ? cfgBackup.t(
+                            "cfgDetectedPresets",
+                            cfgBackup.detectedInfo.timerCount,
+                            cfgBackup.detectedInfo.pomoCount,
+                            cfgBackup.detectedInfo.catCount || 0
+                        )
                         : ""
                 }
 

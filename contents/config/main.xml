@@ -14,8 +14,47 @@
     <entry name="textClickAction" type="String">
       <default>popup</default>
     </entry>
-    <entry name="showPanelProgressBar" type="Bool">
+    <entry name="showPanelIcon" type="Bool">
       <default>true</default>
+    </entry>
+    <entry name="showPanelTime" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="showPanelProgressBar" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="panelIconProgressRing" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="panelIconSize" type="Int">
+      <default>22</default>
+    </entry>
+    <entry name="panelIconSide" type="String">
+      <default>left</default>
+    </entry>
+    <entry name="panelBarPosition" type="String">
+      <default>bottom</default>
+    </entry>
+    <entry name="panelBarWidthPercent" type="Int">
+      <default>100</default>
+    </entry>
+    <entry name="panelBarThickness" type="Int">
+      <default>3</default>
+    </entry>
+    <entry name="panelBarOpacity" type="Int">
+      <default>100</default>
+    </entry>
+    <entry name="panelBarColor" type="String">
+      <default></default>
+    </entry>
+    <entry name="panelTimeFontScale" type="Int">
+      <default>100</default>
+    </entry>
+    <entry name="panelTimeBold" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="panelTimeColor" type="String">
+      <default></default>
     </entry>
     <entry name="hidePanelTimeWhenPinned" type="Bool">
       <default>false</default>
@@ -71,6 +110,24 @@
     <entry name="windowProgressBarThickness" type="Int">
       <default>6</default>
     </entry>
+    <entry name="windowBarPosition" type="String">
+      <default>bottom</default>
+    </entry>
+    <entry name="windowBarOpacity" type="Int">
+      <default>100</default>
+    </entry>
+    <entry name="windowBarColor" type="String">
+      <default></default>
+    </entry>
+    <entry name="windowTimeFontScale" type="Int">
+      <default>100</default>
+    </entry>
+    <entry name="windowTimeBold" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="windowTimeColor" type="String">
+      <default></default>
+    </entry>
     <entry name="windowEdgeMargin" type="Int">
       <default>6</default>
     </entry>
@@ -86,8 +143,20 @@
     <entry name="sendNotifications" type="Bool">
       <default>true</default>
     </entry>
+    <entry name="notifyStreakBroken" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="notifyCategoryRecord" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="notifyGlobalRecord" type="Bool">
+      <default>true</default>
+    </entry>
     <entry name="registerAppLauncher" type="Bool">
       <default>false</default>
+    </entry>
+    <entry name="hubFontScale" type="Int">
+      <default>100</default>
     </entry>
   </group>
 
@@ -130,6 +199,33 @@
     </entry>
     <entry name="autoStartBreak" type="Bool">
       <default>false</default>
+    </entry>
+    <entry name="stopwatchSavePolicy" type="String">
+      <default>all</default>
+    </entry>
+    <entry name="stopwatchMinSaveMinutes" type="Int">
+      <default>5</default>
+    </entry>
+    <entry name="countdownSavePolicy" type="String">
+      <default>all</default>
+    </entry>
+    <entry name="countdownMinSaveMinutes" type="Int">
+      <default>5</default>
+    </entry>
+    <entry name="activeCategoryId" type="String">
+      <default></default>
+    </entry>
+    <entry name="timerCategoryId" type="String">
+      <default></default>
+    </entry>
+    <entry name="pomodoroCategoryId" type="String">
+      <default></default>
+    </entry>
+    <entry name="stopwatchCategoryId" type="String">
+      <default></default>
+    </entry>
+    <entry name="categoriesJson" type="String">
+      <default>[]</default>
     </entry>
     <entry name="timerPresetsJson" type="String">
       <default>[900,1500,2700,3600]</default>
@@ -179,6 +275,15 @@
     <entry name="chartMetric" type="String">
       <default>minutes</default>
     </entry>
+    <entry name="chartGranularity" type="String">
+      <default>auto</default>
+    </entry>
+    <entry name="lastStreaksCategory" type="String">
+      <default>__all__</default>
+    </entry>
+    <entry name="lastHistoryCategory" type="String">
+      <default>__all__</default>
+    </entry>
     <entry name="hubShowTimer" type="Bool">
       <default>true</default>
     </entry>
@@ -216,6 +321,36 @@
       <default>true</default>
     </entry>
     <entry name="historyShowStopwatch" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowSessionControls" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowStopwatch" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowTimer" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowPomodoro" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowCategories" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowToggleHub" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowToggleRing" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowCycleSize" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowPin" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowSettings" type="Bool">
       <default>true</default>
     </entry>
     <entry name="lastHubTabId" type="String">
