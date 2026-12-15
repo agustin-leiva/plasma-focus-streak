@@ -26,6 +26,17 @@ KCMUtils.SimpleKCM {
     property alias cfg_historyShowPomodoro: histPomoCheck.checked
     property alias cfg_historyShowStopwatch: histSwCheck.checked
 
+    property alias cfg_ctxShowSessionControls: ctxSessionCheck.checked
+    property alias cfg_ctxShowStopwatch: ctxSwCheck.checked
+    property alias cfg_ctxShowTimer: ctxTimerCheck.checked
+    property alias cfg_ctxShowPomodoro: ctxPomoCheck.checked
+    property alias cfg_ctxShowCategories: ctxCatCheck.checked
+    property alias cfg_ctxShowToggleHub: ctxToggleHubCheck.checked
+    property alias cfg_ctxShowToggleRing: ctxToggleRingCheck.checked
+    property alias cfg_ctxShowCycleSize: ctxCycleSizeCheck.checked
+    property alias cfg_ctxShowPin: ctxPinCheck.checked
+    property alias cfg_ctxShowSettings: ctxSettingsCheck.checked
+
     property string cfg_language: "auto"
 
     function t(key) {
@@ -129,6 +140,76 @@ KCMUtils.SimpleKCM {
             QQC2.CheckBox {
                 id: histSwCheck
                 text: cfgHub.t("modeStopwatch")
+            }
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgHub.t("cfgCtxModesSection")
+        }
+
+        ColumnLayout {
+            Kirigami.FormData.label: cfgHub.t("cfgShowShort")
+            spacing: 4
+
+            QQC2.CheckBox {
+                id: ctxSwCheck
+                text: cfgHub.t("modeStopwatch")
+            }
+
+            QQC2.CheckBox {
+                id: ctxTimerCheck
+                text: cfgHub.t("modeTimer")
+            }
+
+            QQC2.CheckBox {
+                id: ctxPomoCheck
+                text: cfgHub.t("modePomodoro")
+            }
+
+            QQC2.CheckBox {
+                id: ctxCatCheck
+                text: cfgHub.t("cfgCtxCategories")
+            }
+        }
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgHub.t("cfgCtxOtherSection")
+        }
+
+        ColumnLayout {
+            Kirigami.FormData.label: cfgHub.t("cfgShowShort")
+            spacing: 4
+
+            QQC2.CheckBox {
+                id: ctxSessionCheck
+                text: cfgHub.t("cfgCtxSessionControls")
+            }
+
+            QQC2.CheckBox {
+                id: ctxToggleHubCheck
+                text: cfgHub.t("cfgCtxToggleHub")
+            }
+
+            QQC2.CheckBox {
+                id: ctxToggleRingCheck
+                text: cfgHub.t("cfgCtxToggleRing")
+            }
+
+            QQC2.CheckBox {
+                id: ctxCycleSizeCheck
+                text: cfgHub.t("cfgCtxCycleSize")
+            }
+
+            QQC2.CheckBox {
+                id: ctxPinCheck
+                text: cfgHub.t("cfgCtxPin")
+            }
+
+            QQC2.CheckBox {
+                id: ctxSettingsCheck
+                text: cfgHub.t("cfgCtxSettings")
             }
         }
     }

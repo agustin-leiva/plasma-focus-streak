@@ -408,6 +408,13 @@ PlasmaExtras.Representation {
         hostAction: winPomoCatAction
     }
 
+    readonly property bool ctxShowWinHub: Plasmoid.configuration.ctxShowToggleHub !== false
+    readonly property bool ctxShowWinRing: Plasmoid.configuration.ctxShowToggleRing !== false
+    readonly property bool ctxShowWinSize: Plasmoid.configuration.ctxShowCycleSize !== false
+    readonly property bool ctxShowWinPin: Plasmoid.configuration.ctxShowPin !== false
+    readonly property bool ctxShowWinCfg: Plasmoid.configuration.ctxShowSettings !== false
+    readonly property bool ctxHasWinBlock: ctxShowWinHub || ctxShowWinRing || ctxShowWinSize || ctxShowWinPin || ctxShowWinCfg
+
     // Native KDE QMenu for in-window right-click (scrollable, exact row-aligned cascading submenus)
     PlasmaExtras.Menu {
         id: windowContextMenu
@@ -430,13 +437,15 @@ PlasmaExtras.Representation {
             icon: fullRoot.appletRoot.running
                 ? (fullRoot.appletRoot.canPauseCurrent ? "media-playback-pause" : "media-playback-stop")
                 : "media-playback-start"
+            visible: fullRoot.appletRoot.ctxShowSession
             onClicked: fullRoot.appletRoot.togglePlayPauseOrStop()
         }
 
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.inBreakPhase ? fullRoot.appletRoot.t("skipBreak") : fullRoot.appletRoot.t("stopAndSave")
             icon: fullRoot.appletRoot.inBreakPhase ? "media-skip-forward" : "document-save"
-            visible: (fullRoot.appletRoot.running || fullRoot.appletRoot.paused)
+            visible: fullRoot.appletRoot.ctxShowSession
+                     && (fullRoot.appletRoot.running || fullRoot.appletRoot.paused)
                      && (fullRoot.appletRoot.canPauseCurrent || fullRoot.appletRoot.inBreakPhase)
             onClicked: fullRoot.appletRoot.inBreakPhase
                 ? fullRoot.appletRoot.dismissBreak()
@@ -446,16 +455,22 @@ PlasmaExtras.Representation {
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.t("reset")
             icon: "edit-reset"
-            visible: fullRoot.appletRoot.running || fullRoot.appletRoot.paused || fullRoot.appletRoot.currentElapsedSec > 0
+            visible: fullRoot.appletRoot.ctxShowSession
+                     && (fullRoot.appletRoot.running || fullRoot.appletRoot.paused || fullRoot.appletRoot.currentElapsedSec > 0)
             onClicked: fullRoot.appletRoot.resetSessionWithoutSaving()
         }
 
-        PlasmaExtras.MenuItem { separator: true }
+        PlasmaExtras.MenuItem {
+            separator: true
+            visible: fullRoot.appletRoot.ctxShowSession
+                     && (fullRoot.ctxHasWinBlock || fullRoot.appletRoot.ctxShowSw || fullRoot.appletRoot.ctxShowTm || fullRoot.appletRoot.ctxShowPm)
+        }
 
         // 2. Window & view controls
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.t("homeTooltip")
             icon: fullRoot.appletRoot.showHubView ? "chronometer" : "go-home"
+            visible: fullRoot.ctxShowWinHub
             onClicked: fullRoot.requestHubViewChange(!fullRoot.appletRoot.showHubView)
         }
 
@@ -466,12 +481,14 @@ PlasmaExtras.Representation {
             icon: Plasmoid.configuration.showClockAnimation ? "view-hidden" : "view-visible"
             checkable: true
             checked: Plasmoid.configuration.showClockAnimation
+            visible: fullRoot.ctxShowWinRing
             onClicked: Plasmoid.configuration.showClockAnimation = !Plasmoid.configuration.showClockAnimation
         }
 
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.t("sizeTooltip", fullRoot.currentPresetName())
             icon: "transform-scale"
+            visible: fullRoot.ctxShowWinSize
             onClicked: fullRoot.cycleSizePreset()
         }
 
@@ -480,180 +497,196 @@ PlasmaExtras.Representation {
             icon: "window-pin"
             checkable: true
             checked: fullRoot.appletRoot.pinned
+            visible: fullRoot.ctxShowWinPin
             onClicked: fullRoot.appletRoot.pinned = !fullRoot.appletRoot.pinned
         }
 
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.t("settingsTooltip")
             icon: "configure"
+            visible: fullRoot.ctxShowWinCfg
             onClicked: Plasmoid.internalAction("configure").trigger()
         }
 
-        PlasmaExtras.MenuItem { separator: true }
+        PlasmaExtras.MenuItem {
+            separator: true
+            visible: fullRoot.ctxHasWinBlock
+                     && (fullRoot.appletRoot.ctxShowSw || fullRoot.appletRoot.ctxShowTm || fullRoot.appletRoot.ctxShowPm)
+        }
 
         // 3. Stopwatch + indented Break + native Stopwatch Category submenu
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.t("ctxStartStopwatch")
             icon: "chronometer"
+            visible: fullRoot.appletRoot.ctxShowSw
             onClicked: fullRoot.appletRoot.startStopwatch()
         }
 
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.stopwatchMenuBreakText
-            visible: fullRoot.appletRoot.stopwatchBreakEnabled
+            visible: fullRoot.appletRoot.ctxShowSw && fullRoot.appletRoot.stopwatchBreakEnabled
             enabled: fullRoot.appletRoot.stopwatchMenuBreakSec > 0
             onClicked: fullRoot.appletRoot.triggerStopwatchMenuBreak()
         }
 
         PlasmaExtras.MenuItem {
             action: winSwCatAction
+            visible: fullRoot.appletRoot.ctxShowSw && fullRoot.appletRoot.ctxShowCat
         }
 
-        PlasmaExtras.MenuItem { separator: true }
+        PlasmaExtras.MenuItem {
+            separator: true
+            visible: fullRoot.appletRoot.ctxShowSw && (fullRoot.appletRoot.ctxShowTm || fullRoot.appletRoot.ctxShowPm)
+        }
 
         // 4. Timer Category native submenu + Timer presets configured ONLY for that category (up to 12 slots)
         PlasmaExtras.MenuItem {
             action: winTimerCatAction
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.ctxShowCat
         }
 
         PlasmaExtras.MenuItem {
             text: "      " + fullRoot.appletRoot.t("noCategoryPresets")
-            visible: fullRoot.appletRoot.timerPresets.length === 0
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.timerPresets.length === 0
             enabled: false
         }
 
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.timerPresetText(0)
-            visible: fullRoot.appletRoot.timerPresets.length > 0
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.timerPresets.length > 0
             onClicked: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[0])
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.timerPresetText(1)
-            visible: fullRoot.appletRoot.timerPresets.length > 1
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.timerPresets.length > 1
             onClicked: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[1])
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.timerPresetText(2)
-            visible: fullRoot.appletRoot.timerPresets.length > 2
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.timerPresets.length > 2
             onClicked: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[2])
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.timerPresetText(3)
-            visible: fullRoot.appletRoot.timerPresets.length > 3
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.timerPresets.length > 3
             onClicked: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[3])
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.timerPresetText(4)
-            visible: fullRoot.appletRoot.timerPresets.length > 4
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.timerPresets.length > 4
             onClicked: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[4])
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.timerPresetText(5)
-            visible: fullRoot.appletRoot.timerPresets.length > 5
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.timerPresets.length > 5
             onClicked: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[5])
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.timerPresetText(6)
-            visible: fullRoot.appletRoot.timerPresets.length > 6
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.timerPresets.length > 6
             onClicked: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[6])
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.timerPresetText(7)
-            visible: fullRoot.appletRoot.timerPresets.length > 7
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.timerPresets.length > 7
             onClicked: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[7])
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.timerPresetText(8)
-            visible: fullRoot.appletRoot.timerPresets.length > 8
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.timerPresets.length > 8
             onClicked: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[8])
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.timerPresetText(9)
-            visible: fullRoot.appletRoot.timerPresets.length > 9
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.timerPresets.length > 9
             onClicked: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[9])
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.timerPresetText(10)
-            visible: fullRoot.appletRoot.timerPresets.length > 10
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.timerPresets.length > 10
             onClicked: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[10])
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.timerPresetText(11)
-            visible: fullRoot.appletRoot.timerPresets.length > 11
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.timerPresets.length > 11
             onClicked: fullRoot.appletRoot.startTimerPreset(fullRoot.appletRoot.timerPresets[11])
         }
 
-        PlasmaExtras.MenuItem { separator: true }
+        PlasmaExtras.MenuItem {
+            separator: true
+            visible: fullRoot.appletRoot.ctxShowTm && fullRoot.appletRoot.ctxShowPm
+        }
 
         // 5. Pomodoro Category native submenu + Pomodoro presets configured ONLY for that category (up to 12 slots)
         PlasmaExtras.MenuItem {
             action: winPomoCatAction
+            visible: fullRoot.appletRoot.ctxShowPm && fullRoot.appletRoot.ctxShowCat
         }
 
         PlasmaExtras.MenuItem {
             text: "      " + fullRoot.appletRoot.t("noCategoryPresets")
-            visible: fullRoot.appletRoot.pomodoroPresets.length === 0
+            visible: fullRoot.appletRoot.ctxShowPm && fullRoot.appletRoot.pomodoroPresets.length === 0
             enabled: false
         }
 
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.pomodoroPresetText(0)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 0
+            visible: fullRoot.appletRoot.ctxShowPm && fullRoot.appletRoot.pomodoroPresets.length > 0
             onClicked: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[0].focus, fullRoot.appletRoot.pomodoroPresets[0].brk)
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.pomodoroPresetText(1)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 1
+            visible: fullRoot.appletRoot.ctxShowPm && fullRoot.appletRoot.pomodoroPresets.length > 1
             onClicked: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[1].focus, fullRoot.appletRoot.pomodoroPresets[1].brk)
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.pomodoroPresetText(2)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 2
+            visible: fullRoot.appletRoot.ctxShowPm && fullRoot.appletRoot.pomodoroPresets.length > 2
             onClicked: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[2].focus, fullRoot.appletRoot.pomodoroPresets[2].brk)
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.pomodoroPresetText(3)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 3
+            visible: fullRoot.appletRoot.ctxShowPm && fullRoot.appletRoot.pomodoroPresets.length > 3
             onClicked: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[3].focus, fullRoot.appletRoot.pomodoroPresets[3].brk)
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.pomodoroPresetText(4)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 4
+            visible: fullRoot.appletRoot.ctxShowPm && fullRoot.appletRoot.pomodoroPresets.length > 4
             onClicked: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[4].focus, fullRoot.appletRoot.pomodoroPresets[4].brk)
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.pomodoroPresetText(5)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 5
+            visible: fullRoot.appletRoot.ctxShowPm && fullRoot.appletRoot.pomodoroPresets.length > 5
             onClicked: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[5].focus, fullRoot.appletRoot.pomodoroPresets[5].brk)
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.pomodoroPresetText(6)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 6
+            visible: fullRoot.appletRoot.ctxShowPm && fullRoot.appletRoot.pomodoroPresets.length > 6
             onClicked: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[6].focus, fullRoot.appletRoot.pomodoroPresets[6].brk)
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.pomodoroPresetText(7)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 7
+            visible: fullRoot.appletRoot.ctxShowPm && fullRoot.appletRoot.pomodoroPresets.length > 7
             onClicked: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[7].focus, fullRoot.appletRoot.pomodoroPresets[7].brk)
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.pomodoroPresetText(8)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 8
+            visible: fullRoot.appletRoot.ctxShowPm && fullRoot.appletRoot.pomodoroPresets.length > 8
             onClicked: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[8].focus, fullRoot.appletRoot.pomodoroPresets[8].brk)
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.pomodoroPresetText(9)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 9
+            visible: fullRoot.appletRoot.ctxShowPm && fullRoot.appletRoot.pomodoroPresets.length > 9
             onClicked: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[9].focus, fullRoot.appletRoot.pomodoroPresets[9].brk)
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.pomodoroPresetText(10)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 10
+            visible: fullRoot.appletRoot.ctxShowPm && fullRoot.appletRoot.pomodoroPresets.length > 10
             onClicked: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[10].focus, fullRoot.appletRoot.pomodoroPresets[10].brk)
         }
         PlasmaExtras.MenuItem {
             text: fullRoot.appletRoot.pomodoroPresetText(11)
-            visible: fullRoot.appletRoot.pomodoroPresets.length > 11
+            visible: fullRoot.appletRoot.ctxShowPm && fullRoot.appletRoot.pomodoroPresets.length > 11
             onClicked: fullRoot.appletRoot.startPomodoroPreset(fullRoot.appletRoot.pomodoroPresets[11].focus, fullRoot.appletRoot.pomodoroPresets[11].brk)
         }
     }

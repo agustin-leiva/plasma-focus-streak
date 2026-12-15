@@ -277,7 +277,16 @@ var STRINGS = {
         cfgSectionPomodoroMode: "Pomodoro Cycles",
         cfgSectionStreakRules: "Daily Streak Qualification Rules",
         cfgSectionForecastChart: "Regression & Forecast Chart",
-        cfgSectionHistoryTools: "History Maintenance"
+        cfgSectionHistoryTools: "History Maintenance",
+        cfgCtxModesSection: "Right-Click Menu — Focus Modes",
+        cfgCtxOtherSection: "Right-Click Menu — Other Options",
+        cfgCtxCategories: "Category selectors",
+        cfgCtxSessionControls: "Session controls (Start / Pause / Stop / Reset)",
+        cfgCtxToggleHub: "Switch Hub / Minimal view (window menu)",
+        cfgCtxToggleRing: "Show / hide clock ring animation (window menu)",
+        cfgCtxCycleSize: "Cycle window size (window menu)",
+        cfgCtxPin: "Pin window open (window menu)",
+        cfgCtxSettings: "Configure widget (window menu)"
     },
     es: {
         appTitle: "Focus Timer & Streaks",
@@ -555,7 +564,16 @@ var STRINGS = {
         cfgSectionPomodoroMode: "Ciclos Pomodoro",
         cfgSectionStreakRules: "Reglas para sumar racha diaria",
         cfgSectionForecastChart: "Gráfico de tendencia y proyección",
-        cfgSectionHistoryTools: "Mantenimiento de datos"
+        cfgSectionHistoryTools: "Mantenimiento de datos",
+        cfgCtxModesSection: "Menú de clic derecho — Modos",
+        cfgCtxOtherSection: "Menú de clic derecho — Otras opciones",
+        cfgCtxCategories: "Selectores de categoría",
+        cfgCtxSessionControls: "Controles de sesión (Iniciar / Pausar / Terminar / Reiniciar)",
+        cfgCtxToggleHub: "Alternar vista Hub / Minimalista (en ventana)",
+        cfgCtxToggleRing: "Mostrar / quitar animación del reloj (en ventana)",
+        cfgCtxCycleSize: "Cambiar tamaño de ventana (en ventana)",
+        cfgCtxPin: "Fijar ventana abierta (en ventana)",
+        cfgCtxSettings: "Configurar widget (en ventana)"
     }
 };
 

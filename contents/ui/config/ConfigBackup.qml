@@ -123,6 +123,16 @@ KCMUtils.SimpleKCM {
     property bool cfg_historyShowTimer: true
     property bool cfg_historyShowPomodoro: true
     property bool cfg_historyShowStopwatch: true
+    property bool cfg_ctxShowSessionControls: true
+    property bool cfg_ctxShowStopwatch: true
+    property bool cfg_ctxShowTimer: true
+    property bool cfg_ctxShowPomodoro: true
+    property bool cfg_ctxShowCategories: true
+    property bool cfg_ctxShowToggleHub: true
+    property bool cfg_ctxShowToggleRing: true
+    property bool cfg_ctxShowCycleSize: true
+    property bool cfg_ctxShowPin: true
+    property bool cfg_ctxShowSettings: true
     property string cfg_lastHubTabId: "timer"
     property string cfg_lastStreaksFilter: "all"
     property string cfg_lastHistoryFilter: "all"

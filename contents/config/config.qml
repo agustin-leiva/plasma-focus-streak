@@ -12,7 +12,7 @@ ConfigModel {
         source: "config/ConfigAppearance.qml"
     }
     ConfigCategory {
-        name: "Hub & Views"
+        name: "Hub & Menus"
         icon: "view-list-details"
         source: "config/ConfigHub.qml"
     }

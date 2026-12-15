@@ -816,6 +816,12 @@ PlasmoidItem {
         return "🍅  " + Engine.formatPomodoroPreset(p.focus, p.brk);
     }
 
+    readonly property bool ctxShowSession: Plasmoid.configuration.ctxShowSessionControls !== false
+    readonly property bool ctxShowSw: Plasmoid.configuration.ctxShowStopwatch !== false
+    readonly property bool ctxShowTm: Plasmoid.configuration.ctxShowTimer !== false
+    readonly property bool ctxShowPm: Plasmoid.configuration.ctxShowPomodoro !== false
+    readonly property bool ctxShowCat: Plasmoid.configuration.ctxShowCategories !== false
+
     // Right-click menu on the panel bar element
     Plasmoid.contextualActions: [
         PlasmaCore.Action {
@@ -825,185 +831,193 @@ PlasmoidItem {
             icon.name: root.running
                 ? (root.canPauseCurrent ? "media-playback-pause" : "media-playback-stop")
                 : "media-playback-start"
+            visible: root.ctxShowSession
             onTriggered: root.togglePlayPauseOrStop()
         },
         PlasmaCore.Action {
             text: root.inBreakPhase ? root.t("skipBreak") : root.t("stopAndSave")
             icon.name: root.inBreakPhase ? "media-skip-forward" : "document-save"
-            visible: (root.running || root.paused) && (root.canPauseCurrent || root.inBreakPhase)
+            visible: root.ctxShowSession && (root.running || root.paused) && (root.canPauseCurrent || root.inBreakPhase)
             onTriggered: root.inBreakPhase ? root.dismissBreak() : root.stopAndSaveSession()
         },
         PlasmaCore.Action {
             text: root.t("reset")
             icon.name: "edit-reset"
-            visible: root.running || root.paused || root.currentElapsedSec > 0
+            visible: root.ctxShowSession && (root.running || root.paused || root.currentElapsedSec > 0)
             onTriggered: root.resetSessionWithoutSaving()
         },
         PlasmaCore.Action {
             isSeparator: true
+            visible: root.ctxShowSession && (root.ctxShowSw || root.ctxShowTm || root.ctxShowPm)
         },
         // Stopwatch + indented Break + native Stopwatch Category submenu
         PlasmaCore.Action {
             text: root.t("ctxStartStopwatch")
             icon.name: "chronometer"
+            visible: root.ctxShowSw
             onTriggered: root.startStopwatch()
         },
         PlasmaCore.Action {
             text: root.stopwatchMenuBreakText
-            visible: root.stopwatchBreakEnabled
+            visible: root.ctxShowSw && root.stopwatchBreakEnabled
             enabled: root.stopwatchMenuBreakSec > 0
             onTriggered: root.triggerStopwatchMenuBreak()
         },
         PlasmaCore.Action {
             id: panelSwCatAction
             text: "      " + root.t("categoryMenu", root.stopwatchCatName)
+            visible: root.ctxShowSw && root.ctxShowCat
         },
         PlasmaCore.Action {
             isSeparator: true
+            visible: root.ctxShowSw && (root.ctxShowTm || root.ctxShowPm)
         },
         // Timer Category native submenu + Timer presets configured ONLY for that category (up to 12 slots)
         PlasmaCore.Action {
             id: panelTimerCatAction
             text: root.t("modeTimer") + " — " + root.t("categoryMenu", root.timerCatName)
             icon.name: "tag"
+            visible: root.ctxShowTm && root.ctxShowCat
         },
         PlasmaCore.Action {
             text: "      " + root.t("noCategoryPresets")
-            visible: root.timerPresets.length === 0
+            visible: root.ctxShowTm && root.timerPresets.length === 0
             enabled: false
         },
         PlasmaCore.Action {
             text: root.timerPresetText(0)
-            visible: root.timerPresets.length > 0
+            visible: root.ctxShowTm && root.timerPresets.length > 0
             onTriggered: root.startTimerPreset(root.timerPresets[0])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(1)
-            visible: root.timerPresets.length > 1
+            visible: root.ctxShowTm && root.timerPresets.length > 1
             onTriggered: root.startTimerPreset(root.timerPresets[1])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(2)
-            visible: root.timerPresets.length > 2
+            visible: root.ctxShowTm && root.timerPresets.length > 2
             onTriggered: root.startTimerPreset(root.timerPresets[2])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(3)
-            visible: root.timerPresets.length > 3
+            visible: root.ctxShowTm && root.timerPresets.length > 3
             onTriggered: root.startTimerPreset(root.timerPresets[3])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(4)
-            visible: root.timerPresets.length > 4
+            visible: root.ctxShowTm && root.timerPresets.length > 4
             onTriggered: root.startTimerPreset(root.timerPresets[4])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(5)
-            visible: root.timerPresets.length > 5
+            visible: root.ctxShowTm && root.timerPresets.length > 5
             onTriggered: root.startTimerPreset(root.timerPresets[5])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(6)
-            visible: root.timerPresets.length > 6
+            visible: root.ctxShowTm && root.timerPresets.length > 6
             onTriggered: root.startTimerPreset(root.timerPresets[6])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(7)
-            visible: root.timerPresets.length > 7
+            visible: root.ctxShowTm && root.timerPresets.length > 7
             onTriggered: root.startTimerPreset(root.timerPresets[7])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(8)
-            visible: root.timerPresets.length > 8
+            visible: root.ctxShowTm && root.timerPresets.length > 8
             onTriggered: root.startTimerPreset(root.timerPresets[8])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(9)
-            visible: root.timerPresets.length > 9
+            visible: root.ctxShowTm && root.timerPresets.length > 9
             onTriggered: root.startTimerPreset(root.timerPresets[9])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(10)
-            visible: root.timerPresets.length > 10
+            visible: root.ctxShowTm && root.timerPresets.length > 10
             onTriggered: root.startTimerPreset(root.timerPresets[10])
         },
         PlasmaCore.Action {
             text: root.timerPresetText(11)
-            visible: root.timerPresets.length > 11
+            visible: root.ctxShowTm && root.timerPresets.length > 11
             onTriggered: root.startTimerPreset(root.timerPresets[11])
         },
         PlasmaCore.Action {
             isSeparator: true
+            visible: root.ctxShowTm && root.ctxShowPm
         },
         // Pomodoro Category native submenu + Pomodoro presets configured ONLY for that category (up to 12 slots)
         PlasmaCore.Action {
             id: panelPomoCatAction
             text: root.t("modePomodoro") + " — " + root.t("categoryMenu", root.pomodoroCatName)
             icon.name: "tag"
+            visible: root.ctxShowPm && root.ctxShowCat
         },
         PlasmaCore.Action {
             text: "      " + root.t("noCategoryPresets")
-            visible: root.pomodoroPresets.length === 0
+            visible: root.ctxShowPm && root.pomodoroPresets.length === 0
             enabled: false
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(0)
-            visible: root.pomodoroPresets.length > 0
+            visible: root.ctxShowPm && root.pomodoroPresets.length > 0
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[0].focus, root.pomodoroPresets[0].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(1)
-            visible: root.pomodoroPresets.length > 1
+            visible: root.ctxShowPm && root.pomodoroPresets.length > 1
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[1].focus, root.pomodoroPresets[1].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(2)
-            visible: root.pomodoroPresets.length > 2
+            visible: root.ctxShowPm && root.pomodoroPresets.length > 2
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[2].focus, root.pomodoroPresets[2].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(3)
-            visible: root.pomodoroPresets.length > 3
+            visible: root.ctxShowPm && root.pomodoroPresets.length > 3
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[3].focus, root.pomodoroPresets[3].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(4)
-            visible: root.pomodoroPresets.length > 4
+            visible: root.ctxShowPm && root.pomodoroPresets.length > 4
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[4].focus, root.pomodoroPresets[4].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(5)
-            visible: root.pomodoroPresets.length > 5
+            visible: root.ctxShowPm && root.pomodoroPresets.length > 5
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[5].focus, root.pomodoroPresets[5].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(6)
-            visible: root.pomodoroPresets.length > 6
+            visible: root.ctxShowPm && root.pomodoroPresets.length > 6
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[6].focus, root.pomodoroPresets[6].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(7)
-            visible: root.pomodoroPresets.length > 7
+            visible: root.ctxShowPm && root.pomodoroPresets.length > 7
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[7].focus, root.pomodoroPresets[7].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(8)
-            visible: root.pomodoroPresets.length > 8
+            visible: root.ctxShowPm && root.pomodoroPresets.length > 8
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[8].focus, root.pomodoroPresets[8].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(9)
-            visible: root.pomodoroPresets.length > 9
+            visible: root.ctxShowPm && root.pomodoroPresets.length > 9
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[9].focus, root.pomodoroPresets[9].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(10)
-            visible: root.pomodoroPresets.length > 10
+            visible: root.ctxShowPm && root.pomodoroPresets.length > 10
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[10].focus, root.pomodoroPresets[10].brk)
         },
         PlasmaCore.Action {
             text: root.pomodoroPresetText(11)
-            visible: root.pomodoroPresets.length > 11
+            visible: root.ctxShowPm && root.pomodoroPresets.length > 11
             onTriggered: root.startPomodoroPreset(root.pomodoroPresets[11].focus, root.pomodoroPresets[11].brk)
         }
     ]

@@ -323,6 +323,36 @@
     <entry name="historyShowStopwatch" type="Bool">
       <default>true</default>
     </entry>
+    <entry name="ctxShowSessionControls" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowStopwatch" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowTimer" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowPomodoro" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowCategories" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowToggleHub" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowToggleRing" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowCycleSize" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowPin" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="ctxShowSettings" type="Bool">
+      <default>true</default>
+    </entry>
     <entry name="lastHubTabId" type="String">
       <default>timer</default>
     </entry>
