@@ -64,6 +64,8 @@ KCMUtils.SimpleKCM {
     property bool cfg_notifyStreakBroken: true
     property bool cfg_notifyCategoryRecord: true
     property bool cfg_notifyGlobalRecord: true
+    property bool cfg_syncSharedHistory: true
+    property bool cfg_syncLiveTimer: true
     property bool cfg_registerAppLauncher: false
     property int cfg_hubFontScale: 100
 

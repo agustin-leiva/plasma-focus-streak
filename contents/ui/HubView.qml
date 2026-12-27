@@ -154,25 +154,27 @@ ColumnLayout {
     // Save Timer / Pomodoro presets to that mode's selected category (or global when Unspecified)
     function updateActiveTimerPresets(nextArr) {
         if (appletRoot.timerCatId !== "") {
-            Plasmoid.configuration.categoriesJson = Store.saveCategoryTimerPresets(
+            var nextCats = Store.saveCategoryTimerPresets(
                 Plasmoid.configuration.categoriesJson,
                 appletRoot.timerCatId,
                 nextArr
             );
+            appletRoot.commitSharedDataPatch({ categoriesJson: nextCats });
         } else {
-            Plasmoid.configuration.timerPresetsJson = JSON.stringify(nextArr);
+            appletRoot.commitSharedDataPatch({ timerPresetsJson: JSON.stringify(nextArr) });
         }
     }
 
     function updateActivePomodoroPresets(nextArr) {
         if (appletRoot.pomodoroCatId !== "") {
-            Plasmoid.configuration.categoriesJson = Store.saveCategoryPomodoroPresets(
+            var nextCats = Store.saveCategoryPomodoroPresets(
                 Plasmoid.configuration.categoriesJson,
                 appletRoot.pomodoroCatId,
                 nextArr
             );
+            appletRoot.commitSharedDataPatch({ categoriesJson: nextCats });
         } else {
-            Plasmoid.configuration.pomodoroPresetsJson = JSON.stringify(nextArr);
+            appletRoot.commitSharedDataPatch({ pomodoroPresetsJson: JSON.stringify(nextArr) });
         }
     }
 
@@ -185,13 +187,13 @@ ColumnLayout {
         if (catEditState === "add") {
             var res = Store.addCategory(Plasmoid.configuration.categoriesJson, trimmed);
             if (res) {
-                Plasmoid.configuration.categoriesJson = res.categoriesJson;
+                appletRoot.commitSharedDataPatch({ categoriesJson: res.categoriesJson });
                 appletRoot.selectModeCategory(currentHubMode, res.newId);
             }
         } else if (catEditState === "rename" && tabModeCatId !== "") {
             var ren = Store.renameCategory(Plasmoid.configuration.categoriesJson, tabModeCatId, trimmed);
             if (ren) {
-                Plasmoid.configuration.categoriesJson = ren;
+                appletRoot.commitSharedDataPatch({ categoriesJson: ren });
             }
         }
         catEditState = "";
@@ -206,12 +208,11 @@ ColumnLayout {
             targetId
         );
         if (del) {
-            Plasmoid.configuration.categoriesJson = del.categoriesJson;
-            Plasmoid.configuration.sessionsHistoryJson = del.historyJson;
-            if (Plasmoid.configuration.timerCategoryId === targetId) Plasmoid.configuration.timerCategoryId = "";
-            if (Plasmoid.configuration.pomodoroCategoryId === targetId) Plasmoid.configuration.pomodoroCategoryId = "";
-            if (Plasmoid.configuration.stopwatchCategoryId === targetId) Plasmoid.configuration.stopwatchCategoryId = "";
-            if (Plasmoid.configuration.activeCategoryId === targetId) Plasmoid.configuration.activeCategoryId = "";
+            appletRoot.commitSharedDataPatch({
+                categoriesJson: del.categoriesJson,
+                sessionsHistoryJson: del.historyJson
+            });
+            appletRoot.clearCategoryRefs(targetId);
         }
         catEditState = "";
     }

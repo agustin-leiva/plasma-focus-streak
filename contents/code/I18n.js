@@ -286,7 +286,11 @@ var STRINGS = {
         cfgCtxToggleRing: "Show / hide clock ring animation (window menu)",
         cfgCtxCycleSize: "Cycle window size (window menu)",
         cfgCtxPin: "Pin window open (window menu)",
-        cfgCtxSettings: "Configure widget (window menu)"
+        cfgCtxSettings: "Configure widget (window menu)",
+        cfgGroupSync: "Multi-Instance Sync",
+        cfgSyncLabel: "Sync across instances:",
+        cfgItemSyncHistory: "Share history, records, categories & presets (panel, desktop, standalone)",
+        cfgItemSyncLive: "Sync active clock state in real time (start, pause, stop, mode & category)"
     },
     es: {
         appTitle: "Focus Timer & Streaks",
@@ -573,7 +577,11 @@ var STRINGS = {
         cfgCtxToggleRing: "Mostrar / quitar animación del reloj (en ventana)",
         cfgCtxCycleSize: "Cambiar tamaño de ventana (en ventana)",
         cfgCtxPin: "Fijar ventana abierta (en ventana)",
-        cfgCtxSettings: "Configurar widget (en ventana)"
+        cfgCtxSettings: "Configurar widget (en ventana)",
+        cfgGroupSync: "Sincronización entre instancias",
+        cfgSyncLabel: "Sincronizar:",
+        cfgItemSyncHistory: "Compartir historial, récords, categorías y presets (barra, escritorio y ventana)",
+        cfgItemSyncLive: "Sincronizar estado del reloj en tiempo real (iniciar, pausar, modo y categoría)"
     }
 };
 

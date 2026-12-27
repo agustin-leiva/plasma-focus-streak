@@ -9,6 +9,7 @@ import org.kde.kirigami as Kirigami
 import "../code/I18n.js" as I18n
 import "../code/TimerEngine.js" as Engine
 import "../code/StreakStore.js" as Store
+import "../code/SharedState.js" as SharedState
 
 PlasmoidItem {
     id: root
@@ -20,6 +21,19 @@ PlasmoidItem {
     property bool inBreakPhase: false
     property int pomodoroCycleCount: 1
     property string activePresetTag: ""
+
+    // Multi-instance sync metadata (panel + desktop + plasmawindowed)
+    readonly property string instanceId: SharedState.makeInstanceId()
+    property string runSessionId: ""
+    property string runOwnerId: ""
+    property string lastFinishEventId: ""
+    property bool sharedReady: false
+    property bool applyingSharedData: false
+    property bool applyingSharedRuntime: false
+    property bool isSharedIoHost: false
+    property var lastMirroredData: ({})
+    property var pendingConfigDataPatch: ({})
+    property var pendingCmdTags: ({})
 
     // Timestamp-based accurate timekeeping (immune to sleep / timer drift)
     property double startedAtMs: 0
@@ -165,6 +179,7 @@ PlasmoidItem {
 
     function selectModeCategory(mode, catId) {
         var next = catId || "";
+        applyingSharedRuntime = true;
         if (mode === "timer") {
             Plasmoid.configuration.timerCategoryId = next;
         } else if (mode === "pomodoro") {
@@ -173,10 +188,212 @@ PlasmoidItem {
             Plasmoid.configuration.stopwatchCategoryId = next;
         }
         Plasmoid.configuration.activeCategoryId = next;
+        applyingSharedRuntime = false;
+        saveRuntimeState();
+    }
+
+    function clearCategoryRefs(targetId) {
+        if (!targetId) return;
+        var changed = false;
+        applyingSharedRuntime = true;
+        if (Plasmoid.configuration.timerCategoryId === targetId) { Plasmoid.configuration.timerCategoryId = ""; changed = true; }
+        if (Plasmoid.configuration.pomodoroCategoryId === targetId) { Plasmoid.configuration.pomodoroCategoryId = ""; changed = true; }
+        if (Plasmoid.configuration.stopwatchCategoryId === targetId) { Plasmoid.configuration.stopwatchCategoryId = ""; changed = true; }
+        if (Plasmoid.configuration.activeCategoryId === targetId) { Plasmoid.configuration.activeCategoryId = ""; changed = true; }
+        applyingSharedRuntime = false;
+        if (changed) {
+            saveRuntimeState();
+        }
     }
 
     function selectCategory(catId) {
         selectModeCategory(currentMode, catId);
+    }
+
+    function localDataSnapshot() {
+        return {
+            sessionsHistoryJson: Plasmoid.configuration.sessionsHistoryJson || "[]",
+            recordsJson: Plasmoid.configuration.recordsJson || JSON.stringify(SharedState.EMPTY_RECORDS),
+            categoriesJson: Plasmoid.configuration.categoriesJson || "[]",
+            timerPresetsJson: Plasmoid.configuration.timerPresetsJson || "[900,1500,2700,3600]",
+            pomodoroPresetsJson: Plasmoid.configuration.pomodoroPresetsJson || "[{\"focus\":25,\"brk\":5},{\"focus\":30,\"brk\":5},{\"focus\":50,\"brk\":10},{\"focus\":90,\"brk\":20}]"
+        };
+    }
+
+    function mirrorDataLocally(dataObj) {
+        if (!dataObj || typeof dataObj !== "object") return;
+        applyingSharedData = true;
+        for (var i = 0; i < SharedState.DATA_KEYS.length; i++) {
+            var k = SharedState.DATA_KEYS[i];
+            if (dataObj[k] !== undefined) {
+                lastMirroredData[k] = dataObj[k];
+                if (Plasmoid.configuration[k] !== dataObj[k]) {
+                    Plasmoid.configuration[k] = dataObj[k];
+                }
+            }
+        }
+        applyingSharedData = false;
+    }
+
+    function commitSharedDataPatch(patch) {
+        if (!patch || typeof patch !== "object") return;
+        mirrorDataLocally(patch);
+        if (Plasmoid.configuration.syncSharedHistory) {
+            SharedState.publishDataPatch(instanceId, patch);
+        }
+    }
+
+    function buildSharedRuntimePayload() {
+        return {
+            mode: currentMode,
+            running: running,
+            paused: paused,
+            inBreakPhase: inBreakPhase,
+            pomodoroCycleCount: pomodoroCycleCount,
+            activePresetTag: activePresetTag,
+            startedAtMs: startedAtMs,
+            accumulatedMs: accumulatedMs,
+            targetDurationSec: targetDurationSec,
+            breakSuggestionVisible: breakSuggestionVisible,
+            suggestedBreakSec: suggestedBreakSec,
+            lastSavedFocusSec: lastSavedFocusSec,
+            timerCategoryId: Plasmoid.configuration.timerCategoryId || "",
+            pomodoroCategoryId: Plasmoid.configuration.pomodoroCategoryId || "",
+            stopwatchCategoryId: Plasmoid.configuration.stopwatchCategoryId || "",
+            activeCategoryId: Plasmoid.configuration.activeCategoryId || "",
+            runSessionId: runSessionId,
+            runOwnerId: runOwnerId,
+            lastFinishEventId: lastFinishEventId
+        };
+    }
+
+    function applySharedRuntimePayload(rt) {
+        if (!rt || typeof rt !== "object" || !rt.mode) return;
+        applyingSharedRuntime = true;
+        if (rt.lastFinishEventId) {
+            lastFinishEventId = rt.lastFinishEventId;
+            SharedState.recordFinishId(rt.lastFinishEventId);
+        }
+        currentMode = rt.mode;
+        inBreakPhase = !!rt.inBreakPhase;
+        pomodoroCycleCount = rt.pomodoroCycleCount || 1;
+        activePresetTag = rt.activePresetTag || "";
+        targetDurationSec = (rt.targetDurationSec !== undefined) ? rt.targetDurationSec : targetDurationSec;
+        accumulatedMs = Number(rt.accumulatedMs) || 0;
+        startedAtMs = Number(rt.startedAtMs) || 0;
+        paused = !!rt.paused;
+        running = !!rt.running;
+        if (rt.breakSuggestionVisible !== undefined) breakSuggestionVisible = !!rt.breakSuggestionVisible;
+        if (rt.suggestedBreakSec !== undefined) suggestedBreakSec = parseInt(rt.suggestedBreakSec, 10) || 0;
+        if (rt.lastSavedFocusSec !== undefined) lastSavedFocusSec = parseInt(rt.lastSavedFocusSec, 10) || 0;
+        if (rt.runSessionId !== undefined) runSessionId = String(rt.runSessionId || "");
+        if (rt.runOwnerId !== undefined) runOwnerId = String(rt.runOwnerId || "");
+
+        for (var i = 0; i < SharedState.RUNTIME_CAT_KEYS.length; i++) {
+            var ck = SharedState.RUNTIME_CAT_KEYS[i];
+            if (rt[ck] !== undefined && Plasmoid.configuration[ck] !== rt[ck]) {
+                Plasmoid.configuration[ck] = rt[ck];
+            }
+        }
+        applyingSharedRuntime = false;
+        saveLocalRuntimeState();
+        syncElapsed();
+    }
+
+    function ensureNewRunSession() {
+        runSessionId = instanceId + "_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+        runOwnerId = instanceId;
+    }
+
+    function queueConfigDataSync(key, value) {
+        if (!sharedReady || applyingSharedData || !Plasmoid.configuration.syncSharedHistory) return;
+        if (lastMirroredData[key] === value) return;
+        lastMirroredData[key] = value;
+        pendingConfigDataPatch[key] = value;
+        configDataFlushTimer.restart();
+    }
+
+    function registerSharedSync() {
+        if (!(Plasmoid.configuration.syncSharedHistory || Plasmoid.configuration.syncLiveTimer)) {
+            sharedReady = true;
+            return;
+        }
+        SharedState.subscribe(instanceId, {
+            exec: function(tag, cmd) {
+                if (!pendingCmdTags[cmd]) pendingCmdTags[cmd] = [];
+                pendingCmdTags[cmd].push(tag);
+                sharedSyncExec.connectSource(cmd);
+            },
+            onHostChanged: function(active) {
+                root.isSharedIoHost = active;
+            },
+            onData: function(env) {
+                if (!Plasmoid.configuration.syncSharedHistory || !env || !env.payload) return;
+                root.mirrorDataLocally(env.payload);
+            },
+            onRuntime: function(env) {
+                if (!Plasmoid.configuration.syncLiveTimer || !env || !env.payload) return;
+                root.applySharedRuntimePayload(env.payload);
+            },
+            onDiskLoaded: function(sharedDataEnv, sharedRuntimeEnv) {
+                root.handleSharedDiskLoaded(sharedDataEnv, sharedRuntimeEnv);
+            }
+        });
+    }
+
+    function handleSharedDataLoaded(sharedDataEnv) {
+        if (!Plasmoid.configuration.syncSharedHistory) return;
+        var localSnap = localDataSnapshot();
+        var hasLocal = SharedState.hasMeaningfulLocalData(localSnap);
+        if (!Plasmoid.configuration.migratedToSharedV1) {
+            if (hasLocal) {
+                if (!sharedDataEnv) {
+                    mirrorDataLocally(localSnap);
+                    SharedState.publishDataPatch(instanceId, localSnap);
+                } else {
+                    var merged = SharedState.mergeLocalIntoSharedData(sharedDataEnv.payload, localSnap);
+                    mirrorDataLocally(merged.data);
+                    if (merged.changed) {
+                        SharedState.publishDataPatch(instanceId, merged.data);
+                    }
+                }
+            } else if (sharedDataEnv && sharedDataEnv.payload) {
+                mirrorDataLocally(sharedDataEnv.payload);
+            } else {
+                mirrorDataLocally(localSnap);
+            }
+            Plasmoid.configuration.migratedToSharedV1 = true;
+        } else {
+            if (sharedDataEnv && sharedDataEnv.payload) {
+                mirrorDataLocally(sharedDataEnv.payload);
+            } else if (hasLocal) {
+                // Safety net: restore disk file if externally removed while local mirror still has data
+                mirrorDataLocally(localSnap);
+                SharedState.publishDataPatch(instanceId, localSnap);
+            } else {
+                mirrorDataLocally(localSnap);
+            }
+        }
+    }
+
+    function handleSharedRuntimeLoaded(sharedRuntimeEnv) {
+        if (!Plasmoid.configuration.syncLiveTimer) return;
+        if (sharedRuntimeEnv && sharedRuntimeEnv.payload) {
+            applySharedRuntimePayload(sharedRuntimeEnv.payload);
+        } else if (running || paused || currentElapsedSec > 0
+            || (Plasmoid.configuration.timerCategoryId || "") !== ""
+            || (Plasmoid.configuration.pomodoroCategoryId || "") !== ""
+            || (Plasmoid.configuration.stopwatchCategoryId || "") !== "") {
+            if (!runOwnerId) runOwnerId = instanceId;
+            if (!runSessionId) ensureNewRunSession();
+            SharedState.publishRuntime(instanceId, buildSharedRuntimePayload());
+        }
+    }
+
+    function handleSharedDiskLoaded(sharedDataEnv, sharedRuntimeEnv) {
+        handleSharedDataLoaded(sharedDataEnv);
+        handleSharedRuntimeLoaded(sharedRuntimeEnv);
+        sharedReady = true;
     }
 
     function jumpToCategoryHistory(catId, modeFilter) {
@@ -322,10 +539,89 @@ PlasmoidItem {
         }
     }
 
+    P5Support.DataSource {
+        id: sharedSyncExec
+        engine: "executable"
+        connectedSources: []
+        onNewData: function(sourceName, data) {
+            var exitCode = data["exit code"];
+            var stdoutText = data["stdout"] || "";
+            disconnectSource(sourceName);
+            var queue = root.pendingCmdTags[sourceName];
+            var tag = (queue && queue.length > 0) ? queue.shift() : "";
+            if (queue && queue.length === 0) {
+                delete root.pendingCmdTags[sourceName];
+            }
+            if (tag) {
+                SharedState.handleExecResult(tag, exitCode, stdoutText);
+            }
+        }
+    }
+
+    // Single elected host per process polls file stat every 1 s for cross-process sync (plasmashell <-> plasmawindowed)
+    Timer {
+        id: sharedPollTimer
+        interval: 1000
+        repeat: true
+        running: root.isSharedIoHost && root.sharedReady && (Plasmoid.configuration.syncSharedHistory || Plasmoid.configuration.syncLiveTimer)
+        onTriggered: SharedState.requestPoll(root.instanceId)
+    }
+
+    // Coalesce multi-key Settings Apply updates (e.g. Backup Import / Demo / Clear History) into a single atomic revision
+    Timer {
+        id: configDataFlushTimer
+        interval: 60
+        repeat: false
+        onTriggered: {
+            var patch = root.pendingConfigDataPatch;
+            root.pendingConfigDataPatch = ({});
+            if (Object.keys(patch).length > 0 && Plasmoid.configuration.syncSharedHistory) {
+                SharedState.publishDataPatch(root.instanceId, patch);
+            }
+        }
+    }
+
     Connections {
         target: Plasmoid.configuration
         function onRegisterAppLauncherChanged() {
             root.syncDesktopLauncher(Plasmoid.configuration.registerAppLauncher);
+        }
+        function onSessionsHistoryJsonChanged() {
+            root.queueConfigDataSync("sessionsHistoryJson", Plasmoid.configuration.sessionsHistoryJson);
+        }
+        function onRecordsJsonChanged() {
+            root.queueConfigDataSync("recordsJson", Plasmoid.configuration.recordsJson);
+        }
+        function onCategoriesJsonChanged() {
+            root.queueConfigDataSync("categoriesJson", Plasmoid.configuration.categoriesJson);
+        }
+        function onTimerPresetsJsonChanged() {
+            root.queueConfigDataSync("timerPresetsJson", Plasmoid.configuration.timerPresetsJson);
+        }
+        function onPomodoroPresetsJsonChanged() {
+            root.queueConfigDataSync("pomodoroPresetsJson", Plasmoid.configuration.pomodoroPresetsJson);
+        }
+        function onSyncSharedHistoryChanged() {
+            if (Plasmoid.configuration.syncSharedHistory || Plasmoid.configuration.syncLiveTimer) {
+                root.registerSharedSync();
+                if (Plasmoid.configuration.syncSharedHistory && SharedState.isDiskLoaded()) {
+                    root.handleSharedDataLoaded(SharedState.getDataState());
+                }
+            } else {
+                SharedState.unsubscribe(root.instanceId);
+                root.isSharedIoHost = false;
+            }
+        }
+        function onSyncLiveTimerChanged() {
+            if (Plasmoid.configuration.syncSharedHistory || Plasmoid.configuration.syncLiveTimer) {
+                root.registerSharedSync();
+                if (Plasmoid.configuration.syncLiveTimer && SharedState.isDiskLoaded()) {
+                    root.handleSharedRuntimeLoaded(SharedState.getRuntimeState());
+                }
+            } else {
+                SharedState.unsubscribe(root.instanceId);
+                root.isSharedIoHost = false;
+            }
         }
     }
 
@@ -338,10 +634,16 @@ PlasmoidItem {
     }
 
     Component.onCompleted: {
+        lastMirroredData = localDataSnapshot();
         restoreRuntimeState();
+        registerSharedSync();
     }
 
-    function saveRuntimeState() {
+    Component.onDestruction: {
+        SharedState.unsubscribe(instanceId);
+    }
+
+    function saveLocalRuntimeState() {
         var payload = {
             mode: currentMode,
             running: running,
@@ -356,6 +658,13 @@ PlasmoidItem {
             activeHubTab: activeHubTab
         };
         Plasmoid.configuration.runtimeStateJson = JSON.stringify(payload);
+    }
+
+    function saveRuntimeState() {
+        saveLocalRuntimeState();
+        if (sharedReady && !applyingSharedRuntime && Plasmoid.configuration.syncLiveTimer) {
+            SharedState.publishRuntime(instanceId, buildSharedRuntimePayload());
+        }
     }
 
     function restoreRuntimeState() {
@@ -395,9 +704,16 @@ PlasmoidItem {
         var sec = Math.floor(totalMs / 1000);
         currentElapsedSec = sec;
 
-        if (running && (currentMode !== "stopwatch" || inBreakPhase)) {
-            if (sec >= targetDurationSec && targetDurationSec > 0) {
-                handleCountdownFinished();
+        if (running && (currentMode !== "stopwatch" || inBreakPhase) && targetDurationSec > 0) {
+            var isOwner = !Plasmoid.configuration.syncLiveTimer || (runOwnerId === "" || runOwnerId === instanceId);
+            // Non-owner instances wait 2.2 s past 00:00 so the owner handles finish first (failover if owner closed)
+            var thresholdMs = isOwner ? (targetDurationSec * 1000) : (targetDurationSec * 1000 + 2200);
+            if (totalMs >= thresholdMs) {
+                var baseRun = runSessionId || (currentMode + "_" + startedAtMs);
+                var evId = "fin_" + baseRun + "_" + (inBreakPhase ? "brk" : "foc") + "_" + targetDurationSec;
+                if (SharedState.claimFinishEvent(evId)) {
+                    handleCountdownFinished(evId);
+                }
             }
         }
     }
@@ -409,6 +725,8 @@ PlasmoidItem {
         startedAtMs = 0;
         accumulatedMs = 0;
         currentElapsedSec = 0;
+        runSessionId = "";
+        runOwnerId = "";
         currentMode = mode;
 
         if (mode === "timer") {
@@ -447,6 +765,7 @@ PlasmoidItem {
         accumulatedMs = 0;
         currentElapsedSec = 0;
         startedAtMs = Date.now();
+        ensureNewRunSession();
         running = true;
         saveRuntimeState();
     }
@@ -465,6 +784,7 @@ PlasmoidItem {
         accumulatedMs = 0;
         currentElapsedSec = 0;
         startedAtMs = Date.now();
+        ensureNewRunSession();
         running = true;
         saveRuntimeState();
     }
@@ -480,6 +800,7 @@ PlasmoidItem {
         accumulatedMs = 0;
         currentElapsedSec = 0;
         startedAtMs = Date.now();
+        ensureNewRunSession();
         running = true;
         saveRuntimeState();
     }
@@ -496,6 +817,11 @@ PlasmoidItem {
         }
         paused = false;
         startedAtMs = Date.now();
+        if (!runSessionId) {
+            ensureNewRunSession();
+        } else {
+            runOwnerId = instanceId;
+        }
         running = true;
         saveRuntimeState();
     }
@@ -552,8 +878,10 @@ PlasmoidItem {
             activePresetTag,
             categoriesList
         );
-        Plasmoid.configuration.sessionsHistoryJson = res.historyJson;
-        Plasmoid.configuration.recordsJson = res.recordsJson;
+        commitSharedDataPatch({
+            sessionsHistoryJson: res.historyJson,
+            recordsJson: res.recordsJson
+        });
         return res;
     }
 
@@ -590,6 +918,7 @@ PlasmoidItem {
         accumulatedMs = 0;
         currentElapsedSec = 0;
         startedAtMs = Date.now();
+        ensureNewRunSession();
         running = true;
         saveRuntimeState();
     }
@@ -702,11 +1031,16 @@ PlasmoidItem {
         resetToModeDefaults(currentMode);
     }
 
-    function handleCountdownFinished() {
+    function handleCountdownFinished(finishEventId) {
+        if (finishEventId) {
+            lastFinishEventId = finishEventId;
+        }
         running = false;
         paused = false;
         startedAtMs = 0;
         accumulatedMs = 0;
+        runSessionId = "";
+        runOwnerId = "";
         var completedSec = targetDurationSec;
         currentElapsedSec = 0;
 
