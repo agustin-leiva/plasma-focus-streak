@@ -25,6 +25,7 @@ ColumnLayout {
 
     // Category management inline bar state
     property string catEditState: "" // "" | "add" | "rename"
+    property string catEditTargetId: ""
 
     readonly property var activeCategoryChoices: {
         var opts = [{ value: "", text: appletRoot.t("uncategorized") }];
@@ -154,47 +155,73 @@ ColumnLayout {
     // Save Timer / Pomodoro presets to that mode's selected category (or global when Unspecified)
     function updateActiveTimerPresets(nextArr) {
         if (appletRoot.timerCatId !== "") {
-            Plasmoid.configuration.categoriesJson = Store.saveCategoryTimerPresets(
+            var nextCats = Store.saveCategoryTimerPresets(
                 Plasmoid.configuration.categoriesJson,
                 appletRoot.timerCatId,
                 nextArr
             );
+            appletRoot.commitSharedDataPatch({ categoriesJson: nextCats });
         } else {
-            Plasmoid.configuration.timerPresetsJson = JSON.stringify(nextArr);
+            appletRoot.commitSharedDataPatch({ timerPresetsJson: JSON.stringify(nextArr) });
         }
     }
 
     function updateActivePomodoroPresets(nextArr) {
         if (appletRoot.pomodoroCatId !== "") {
-            Plasmoid.configuration.categoriesJson = Store.saveCategoryPomodoroPresets(
+            var nextCats = Store.saveCategoryPomodoroPresets(
                 Plasmoid.configuration.categoriesJson,
                 appletRoot.pomodoroCatId,
                 nextArr
             );
+            appletRoot.commitSharedDataPatch({ categoriesJson: nextCats });
         } else {
-            Plasmoid.configuration.pomodoroPresetsJson = JSON.stringify(nextArr);
+            appletRoot.commitSharedDataPatch({ pomodoroPresetsJson: JSON.stringify(nextArr) });
         }
+    }
+
+    function openAddCategory() {
+        catEditTargetId = "";
+        if (catEditState === "add") {
+            catEditState = "";
+            return;
+        }
+        catEditState = "add";
+        categorySelectorBar.focusField("");
+    }
+
+    function openRenameCategory(catId, catName) {
+        if (!catId) return;
+        if (catEditState === "rename" && catEditTargetId === catId) {
+            catEditState = "";
+            catEditTargetId = "";
+            return;
+        }
+        catEditTargetId = catId;
+        catEditState = "rename";
+        categorySelectorBar.focusField(catName || "");
     }
 
     function submitCategoryEdit(textVal) {
         var trimmed = String(textVal || "").trim();
         if (!trimmed) {
             catEditState = "";
+            catEditTargetId = "";
             return;
         }
         if (catEditState === "add") {
             var res = Store.addCategory(Plasmoid.configuration.categoriesJson, trimmed);
             if (res) {
-                Plasmoid.configuration.categoriesJson = res.categoriesJson;
+                appletRoot.commitSharedDataPatch({ categoriesJson: res.categoriesJson });
                 appletRoot.selectModeCategory(currentHubMode, res.newId);
             }
-        } else if (catEditState === "rename" && tabModeCatId !== "") {
-            var ren = Store.renameCategory(Plasmoid.configuration.categoriesJson, tabModeCatId, trimmed);
+        } else if (catEditState === "rename" && catEditTargetId !== "") {
+            var ren = Store.renameCategory(Plasmoid.configuration.categoriesJson, catEditTargetId, trimmed);
             if (ren) {
-                Plasmoid.configuration.categoriesJson = ren;
+                appletRoot.commitSharedDataPatch({ categoriesJson: ren });
             }
         }
         catEditState = "";
+        catEditTargetId = "";
     }
 
     function deleteActiveCategory() {
@@ -206,20 +233,28 @@ ColumnLayout {
             targetId
         );
         if (del) {
-            Plasmoid.configuration.categoriesJson = del.categoriesJson;
-            Plasmoid.configuration.sessionsHistoryJson = del.historyJson;
-            if (Plasmoid.configuration.timerCategoryId === targetId) Plasmoid.configuration.timerCategoryId = "";
-            if (Plasmoid.configuration.pomodoroCategoryId === targetId) Plasmoid.configuration.pomodoroCategoryId = "";
-            if (Plasmoid.configuration.stopwatchCategoryId === targetId) Plasmoid.configuration.stopwatchCategoryId = "";
-            if (Plasmoid.configuration.activeCategoryId === targetId) Plasmoid.configuration.activeCategoryId = "";
+            appletRoot.commitSharedDataPatch({
+                categoriesJson: del.categoriesJson,
+                sessionsHistoryJson: del.historyJson
+            });
+            appletRoot.clearCategoryRefs(targetId);
         }
         catEditState = "";
+        catEditTargetId = "";
     }
 
     // Reusable Category Selector + Inline Add/Rename/Delete bar for Timer, Pomodoro & Stopwatch
     component CategorySelectorBar: ColumnLayout {
         spacing: 4
         Layout.fillWidth: true
+
+        function focusField(initialText) {
+            catNameField.text = initialText;
+            Qt.callLater(function() {
+                catNameField.forceActiveFocus();
+                catNameField.selectAll();
+            });
+        }
 
         RowLayout {
             Layout.fillWidth: true
@@ -247,23 +282,17 @@ ColumnLayout {
                 implicitHeight: 26
                 PlasmaComponents.ToolTip.text: hubRoot.appletRoot.t("newCategoryPlaceholder")
                 PlasmaComponents.ToolTip.visible: hovered
-                onClicked: {
-                    catNameField.text = "";
-                    hubRoot.catEditState = (hubRoot.catEditState === "add") ? "" : "add";
-                }
+                onClicked: hubRoot.openAddCategory()
             }
 
             PlasmaComponents.ToolButton {
                 visible: hubRoot.tabModeCatId !== ""
-                icon.name: "document-edit"
+                icon.name: "edit-rename"
                 implicitWidth: 26
                 implicitHeight: 26
-                PlasmaComponents.ToolTip.text: hubRoot.appletRoot.t("renameBtn")
+                PlasmaComponents.ToolTip.text: hubRoot.appletRoot.t("editCategoryTip")
                 PlasmaComponents.ToolTip.visible: hovered
-                onClicked: {
-                    catNameField.text = hubRoot.tabModeCatName;
-                    hubRoot.catEditState = (hubRoot.catEditState === "rename") ? "" : "rename";
-                }
+                onClicked: hubRoot.openRenameCategory(hubRoot.tabModeCatId, hubRoot.tabModeCatName)
             }
 
             PlasmaComponents.ToolButton {
@@ -271,6 +300,8 @@ ColumnLayout {
                 icon.name: "edit-delete-remove"
                 implicitWidth: 26
                 implicitHeight: 26
+                PlasmaComponents.ToolTip.text: hubRoot.appletRoot.t("deleteCategoryTip")
+                PlasmaComponents.ToolTip.visible: hovered
                 onClicked: hubRoot.deleteActiveCategory()
             }
         }
@@ -301,7 +332,10 @@ ColumnLayout {
 
             PlasmaComponents.ToolButton {
                 icon.name: "dialog-cancel"
-                onClicked: hubRoot.catEditState = ""
+                onClicked: {
+                    hubRoot.catEditState = "";
+                    hubRoot.catEditTargetId = "";
+                }
             }
         }
     }
@@ -323,6 +357,7 @@ ColumnLayout {
                 font.pixelSize: hubRoot.visibleHubTabs.length >= 5 ? hubRoot.smallPx : hubRoot.basePx
                 onClicked: {
                     hubRoot.catEditState = "";
+                    hubRoot.catEditTargetId = "";
                     Plasmoid.configuration.lastHubTabId = modelData.id;
                 }
             }
@@ -331,6 +366,7 @@ ColumnLayout {
 
     // Shared Category Selector across Timer, Pomodoro, and Stopwatch tabs
     CategorySelectorBar {
+        id: categorySelectorBar
         visible: hubRoot.activeTabId === "timer" || hubRoot.activeTabId === "pomodoro" || hubRoot.activeTabId === "stopwatch"
     }
 
@@ -757,20 +793,34 @@ ColumnLayout {
                     width: swCatListView.width - (swCatListView.contentHeight > swCatListView.height ? 10 : 0)
                     height: Math.max(36, Math.round(36 * hubRoot.fs))
                     radius: Kirigami.Units.cornerRadius
-                    readonly property bool isSelectedCat: modelData.id === hubRoot.appletRoot.activeCatId
+                    readonly property bool isSelectedCat: modelData.id === hubRoot.appletRoot.stopwatchCatId
+                    readonly property bool isEditingCat: hubRoot.catEditState === "rename" && modelData.id !== "" && hubRoot.catEditTargetId === modelData.id
                     color: isSelectedCat
                         ? Qt.alpha(Kirigami.Theme.highlightColor, catRowMouse.containsMouse ? 0.22 : 0.14)
                         : Qt.alpha(Kirigami.Theme.textColor, catRowMouse.containsMouse ? 0.12 : 0.06)
                     border.width: 1
-                    border.color: isSelectedCat
-                        ? Qt.alpha(Kirigami.Theme.highlightColor, 0.55)
+                    border.color: (isSelectedCat || isEditingCat)
+                        ? Qt.alpha(Kirigami.Theme.highlightColor, isEditingCat ? 0.85 : 0.55)
                         : Qt.alpha(Kirigami.Theme.textColor, 0.12)
+
+                    MouseArea {
+                        id: catRowMouse
+                        anchors.fill: parent
+                        z: 0
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            hubRoot.appletRoot.selectModeCategory("stopwatch", modelData.id);
+                            hubRoot.appletRoot.jumpToCategoryHistory(modelData.id, "stopwatch");
+                        }
+                    }
 
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 10
-                        anchors.rightMargin: 8
-                        spacing: 8
+                        anchors.rightMargin: 6
+                        spacing: 6
+                        z: 1
 
                         Kirigami.Icon {
                             Layout.preferredWidth: 15
@@ -804,22 +854,21 @@ ColumnLayout {
                             color: modelData.maxSec > 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.textColor
                         }
 
+                        PlasmaComponents.ToolButton {
+                            visible: modelData.id !== ""
+                            icon.name: "edit-rename"
+                            implicitWidth: 24
+                            implicitHeight: 24
+                            PlasmaComponents.ToolTip.text: hubRoot.appletRoot.t("editCategoryTip")
+                            PlasmaComponents.ToolTip.visible: hovered
+                            onClicked: hubRoot.openRenameCategory(modelData.id, modelData.name)
+                        }
+
                         Kirigami.Icon {
                             Layout.preferredWidth: 14
                             Layout.preferredHeight: 14
                             source: "go-next"
                             opacity: 0.55
-                        }
-                    }
-
-                    MouseArea {
-                        id: catRowMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            hubRoot.appletRoot.selectCategory(modelData.id);
-                            hubRoot.appletRoot.jumpToCategoryHistory(modelData.id, "stopwatch");
                         }
                     }
 

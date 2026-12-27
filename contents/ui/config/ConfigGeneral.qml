@@ -37,6 +37,8 @@ KCMUtils.SimpleKCM {
     property alias cfg_notifyGlobalRecord: notifyGlobalRecCheck.checked
     property alias cfg_playSoundOnFinish: playSoundCheck.checked
     property alias cfg_soundPath: soundPathField.text
+    property alias cfg_syncSharedHistory: syncHistoryCheck.checked
+    property alias cfg_syncLiveTimer: syncLiveCheck.checked
     property alias cfg_registerAppLauncher: registerAppLauncherCheck.checked
 
     function t(key) {
@@ -246,6 +248,27 @@ KCMUtils.SimpleKCM {
             Layout.fillWidth: true
             enabled: playSoundCheck.checked
             Kirigami.FormData.label: cfgGeneral.t("cfgSoundPath")
+        }
+
+        // ==================== MULTI-INSTANCE SYNC ====================
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgGeneral.t("cfgGroupSync")
+        }
+
+        ColumnLayout {
+            Kirigami.FormData.label: cfgGeneral.t("cfgSyncLabel")
+            spacing: 4
+
+            QQC2.CheckBox {
+                id: syncHistoryCheck
+                text: cfgGeneral.t("cfgItemSyncHistory")
+            }
+
+            QQC2.CheckBox {
+                id: syncLiveCheck
+                text: cfgGeneral.t("cfgItemSyncLive")
+            }
         }
 
         // ==================== SYSTEM INTEGRATION ====================

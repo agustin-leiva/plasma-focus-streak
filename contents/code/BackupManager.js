@@ -51,6 +51,8 @@ var SETTINGS_KEYS = [
     "notifyCategoryRecord",
     "notifyGlobalRecord",
     "registerAppLauncher",
+    "syncSharedHistory",
+    "syncLiveTimer",
     "hubFontScale",
     "defaultMode",
     "lastTimerSeconds",
