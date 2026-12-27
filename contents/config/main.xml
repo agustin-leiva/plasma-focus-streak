@@ -158,6 +158,15 @@
     <entry name="hubFontScale" type="Int">
       <default>100</default>
     </entry>
+    <entry name="syncSharedHistory" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="syncLiveTimer" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="migratedToSharedV1" type="Bool">
+      <default>false</default>
+    </entry>
   </group>
 
   <group name="Modes">

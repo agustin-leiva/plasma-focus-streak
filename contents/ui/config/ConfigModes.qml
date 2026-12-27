@@ -6,6 +6,7 @@ import org.kde.kcmutils as KCMUtils
 import org.kde.kirigami as Kirigami
 
 import "../../code/I18n.js" as I18n
+import "../../code/StreakStore.js" as Store
 
 KCMUtils.SimpleKCM {
     id: cfgModes
@@ -24,6 +25,10 @@ KCMUtils.SimpleKCM {
     property alias cfg_stopwatchMinSaveMinutes: swMinSaveSpin.value
     property string cfg_countdownSavePolicy: "all"
     property alias cfg_countdownMinSaveMinutes: cdMinSaveSpin.value
+
+    property string cfg_categoriesJson: "[]"
+    property string cfg_sessionsHistoryJson: "[]"
+    readonly property var categoriesModel: Store.parseCategories(cfg_categoriesJson)
 
     property string cfg_language: "auto"
 
@@ -180,6 +185,109 @@ KCMUtils.SimpleKCM {
             to: 240
             visible: cfgModes.cfg_countdownSavePolicy === "min_duration"
             Kirigami.FormData.label: cfgModes.t("cfgMinSaveMin")
+        }
+
+        // ==================== CATEGORIES ====================
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: cfgModes.t("cfgSectionCategories")
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Kirigami.FormData.label: cfgModes.t("categoriesHeader") + ":"
+            spacing: 6
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                opacity: 0.75
+                font: Kirigami.Theme.smallFont
+                text: cfgModes.t("cfgCategoriesHint")
+            }
+
+            QQC2.Label {
+                visible: cfgModes.categoriesModel.length === 0
+                opacity: 0.65
+                font: Kirigami.Theme.smallFont
+                text: cfgModes.t("cfgCategoriesEmpty")
+            }
+
+            Repeater {
+                model: cfgModes.categoriesModel
+
+                delegate: RowLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: 4
+
+                    QQC2.TextField {
+                        id: catEditField
+                        Layout.fillWidth: true
+                        text: modelData.name
+                        placeholderText: cfgModes.t("renameCategoryPlaceholder")
+                        onAccepted: {
+                            var ren = Store.renameCategory(cfgModes.cfg_categoriesJson, modelData.id, text);
+                            if (ren) cfgModes.cfg_categoriesJson = ren;
+                        }
+                    }
+
+                    QQC2.ToolButton {
+                        icon.name: "dialog-ok-apply"
+                        enabled: catEditField.text.trim().length > 0 && catEditField.text.trim() !== modelData.name
+                        QQC2.ToolTip.text: cfgModes.t("renameBtn")
+                        QQC2.ToolTip.visible: hovered
+                        onClicked: {
+                            var ren = Store.renameCategory(cfgModes.cfg_categoriesJson, modelData.id, catEditField.text);
+                            if (ren) cfgModes.cfg_categoriesJson = ren;
+                        }
+                    }
+
+                    QQC2.ToolButton {
+                        icon.name: "edit-delete-remove"
+                        QQC2.ToolTip.text: cfgModes.t("deleteCategoryTip")
+                        QQC2.ToolTip.visible: hovered
+                        onClicked: {
+                            var del = Store.deleteCategory(cfgModes.cfg_categoriesJson, cfgModes.cfg_sessionsHistoryJson, modelData.id);
+                            if (del) {
+                                cfgModes.cfg_categoriesJson = del.categoriesJson;
+                                cfgModes.cfg_sessionsHistoryJson = del.historyJson;
+                            }
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+
+                QQC2.TextField {
+                    id: newCatInput
+                    Layout.fillWidth: true
+                    placeholderText: cfgModes.t("newCategoryPlaceholder")
+                    onAccepted: {
+                        var added = Store.addCategory(cfgModes.cfg_categoriesJson, text);
+                        if (added) {
+                            cfgModes.cfg_categoriesJson = added.categoriesJson;
+                            newCatInput.text = "";
+                        }
+                    }
+                }
+
+                QQC2.Button {
+                    icon.name: "list-add"
+                    text: cfgModes.t("addCategoryBtn")
+                    enabled: newCatInput.text.trim().length > 0
+                    onClicked: {
+                        var added = Store.addCategory(cfgModes.cfg_categoriesJson, newCatInput.text);
+                        if (added) {
+                            cfgModes.cfg_categoriesJson = added.categoriesJson;
+                            newCatInput.text = "";
+                        }
+                    }
+                }
+            }
         }
     }
 }

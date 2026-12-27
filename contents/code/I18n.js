@@ -218,6 +218,11 @@ var STRINGS = {
         renameCategoryPlaceholder: "Rename category...",
         addCategoryBtn: "Add",
         renameBtn: "Rename",
+        editCategoryTip: "Edit / rename category",
+        deleteCategoryTip: "Delete category (sessions are kept as Unspecified)",
+        cfgSectionCategories: "Categories",
+        cfgCategoriesEmpty: "No categories created yet.",
+        cfgCategoriesHint: "Edit, rename, add, or remove categories here. Deleting a category keeps its sessions under Unspecified.",
         maxLabel: "Max: %1",
         globalMaxLabel: "All-time Max: %1",
         totalTimeLabel: "Total: %1",
@@ -286,7 +291,11 @@ var STRINGS = {
         cfgCtxToggleRing: "Show / hide clock ring animation (window menu)",
         cfgCtxCycleSize: "Cycle window size (window menu)",
         cfgCtxPin: "Pin window open (window menu)",
-        cfgCtxSettings: "Configure widget (window menu)"
+        cfgCtxSettings: "Configure widget (window menu)",
+        cfgGroupSync: "Multi-Instance Sync",
+        cfgSyncLabel: "Sync across instances:",
+        cfgItemSyncHistory: "Share history, records, categories & presets (panel, desktop, standalone)",
+        cfgItemSyncLive: "Sync active clock state in real time (start, pause, stop, mode & category)"
     },
     es: {
         appTitle: "Focus Timer & Streaks",
@@ -505,6 +514,11 @@ var STRINGS = {
         renameCategoryPlaceholder: "Renombrar categoría...",
         addCategoryBtn: "Crear",
         renameBtn: "Renombrar",
+        editCategoryTip: "Editar / renombrar categoría",
+        deleteCategoryTip: "Eliminar categoría (las sesiones se conservan en Sin especificar)",
+        cfgSectionCategories: "Categorías",
+        cfgCategoriesEmpty: "Todavía no hay categorías creadas.",
+        cfgCategoriesHint: "Editá, renombrá, creá o eliminá categorías aquí. Al eliminar una categoría sus sesiones se conservan en Sin especificar.",
         maxLabel: "Máx: %1",
         globalMaxLabel: "Máx total: %1",
         totalTimeLabel: "Total: %1",
@@ -573,7 +587,11 @@ var STRINGS = {
         cfgCtxToggleRing: "Mostrar / quitar animación del reloj (en ventana)",
         cfgCtxCycleSize: "Cambiar tamaño de ventana (en ventana)",
         cfgCtxPin: "Fijar ventana abierta (en ventana)",
-        cfgCtxSettings: "Configurar widget (en ventana)"
+        cfgCtxSettings: "Configurar widget (en ventana)",
+        cfgGroupSync: "Sincronización entre instancias",
+        cfgSyncLabel: "Sincronizar:",
+        cfgItemSyncHistory: "Compartir historial, récords, categorías y presets (barra, escritorio y ventana)",
+        cfgItemSyncLive: "Sincronizar estado del reloj en tiempo real (iniciar, pausar, modo y categoría)"
     }
 };
 

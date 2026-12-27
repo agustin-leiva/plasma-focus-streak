@@ -157,8 +157,10 @@ ColumnLayout {
         }
 
         if (res) {
-            Plasmoid.configuration.sessionsHistoryJson = res.historyJson;
-            Plasmoid.configuration.recordsJson = res.recordsJson;
+            histRoot.appletRoot.commitSharedDataPatch({
+                sessionsHistoryJson: res.historyJson,
+                recordsJson: res.recordsJson
+            });
         }
         editorOpen = false;
         editingOrigIndex = -1;
@@ -172,8 +174,10 @@ ColumnLayout {
             appletRoot.categoriesList
         );
         if (res) {
-            Plasmoid.configuration.sessionsHistoryJson = res.historyJson;
-            Plasmoid.configuration.recordsJson = res.recordsJson;
+            histRoot.appletRoot.commitSharedDataPatch({
+                sessionsHistoryJson: res.historyJson,
+                recordsJson: res.recordsJson
+            });
         }
         if (editingOrigIndex === origIdx) {
             editorOpen = false;
